@@ -43,9 +43,9 @@ test('validateAttachmentMeta accepts valid images and rejects oversized or unsup
   assert.equal(bigImg.ok, false);
   assert.match(bigImg.error ?? '', /8 MB/);
 
-  const okPdf = validateAttachmentMeta('report.pdf', 'application/pdf', 2048);
-  assert.equal(okPdf.ok, true);
-  assert.equal(okPdf.kind, 'document');
+  const pendingPdf = validateAttachmentMeta('report.pdf', 'application/pdf', 2048);
+  assert.equal(pendingPdf.ok, false);
+  assert.match(pendingPdf.error ?? '', /PDF support coming soon/i);
 
   const bigDoc = validateAttachmentMeta('manual.md', 'text/markdown', MAX_DOCUMENT_BYTES + 10);
   assert.equal(bigDoc.ok, false);
@@ -445,6 +445,53 @@ test('networkLogic classifies offline, timeout, network, HTML fallback, and prov
   assert.equal(getOfflineCapabilityInfo('history').offlineCapable, true);
   assert.equal(getOfflineCapabilityInfo('chat').offlineCapable, false);
 
+  // Derived connection summary checks
+  const { deriveConnectionSummary } = await import('../src/utils/networkLogic.ts');
+  const checkingSummary = deriveConnectionSummary({
+    browserOnline: true,
+    backendReachable: true,
+    connectivityStatus: 'online',
+    isChecking: true,
+    hasCheckedOnce: false,
+    studioOverall: null,
+  });
+  assert.equal(checkingSummary.tone, 'checking');
+  assert.equal(checkingSummary.desktopLabel, 'Checking...');
+
+  const offlineSummary = deriveConnectionSummary({
+    browserOnline: false,
+    backendReachable: false,
+    connectivityStatus: 'offline',
+    isChecking: false,
+    hasCheckedOnce: true,
+  });
+  assert.equal(offlineSummary.tone, 'offline');
+  assert.equal(offlineSummary.compactLabel, 'Offline');
+
+  const unreachableSummary = deriveConnectionSummary({
+    browserOnline: true,
+    backendReachable: false,
+    connectivityStatus: 'backend-unreachable',
+    isChecking: false,
+    hasCheckedOnce: true,
+    lastErrorReason: 'Server timed out',
+  });
+  assert.equal(unreachableSummary.tone, 'warning');
+  assert.equal(unreachableSummary.desktopLabel, 'Server issue');
+  assert.equal(unreachableSummary.detail, 'Server timed out');
+
+  const onlinePartialSummary = deriveConnectionSummary({
+    browserOnline: true,
+    backendReachable: true,
+    connectivityStatus: 'online',
+    isChecking: false,
+    hasCheckedOnce: true,
+    studioOverall: 'degraded',
+  });
+  assert.equal(onlinePartialSummary.tone, 'online');
+  assert.equal(onlinePartialSummary.desktopLabel, 'Connected');
+  assert.equal(onlinePartialSummary.studioLabel, 'Partial');
+
   // Creative studio prompt builder
   const creativePrompt = buildCreativeStudioPrompt({
     mode: 'poem',
@@ -457,36 +504,55 @@ test('networkLogic classifies offline, timeout, network, HTML fallback, and prov
   assert.equal(creativePrompt.userPrompt, 'Rain over quiet rooftops');
 });
 
-test('introLogic plays watermark-cropped intro on every fresh launch and defines orb/crop metadata', async () => {
+test('introLogic defines 2.5s code-built splash, 8 sparks, reduced-motion 0.8s timing, and once-per-session gating', async () => {
+  const fs = await import('node:fs');
+  const path = await import('node:path');
   const {
-    BRAND_INTRO_VIDEO_SRC,
-    ENERGY_ORB_VIDEO_SRC,
-    INTRO_VIDEO_CROP,
-    ORB_VIDEO_SEGMENT,
+    ORIGINAL_LOGO_SRC,
+    SPLASH_FADE_DURATION_MS,
+    SPLASH_FADE_START_MS,
+    SPLASH_REDUCED_HOLD_MS,
+    SPLASH_SESSION_STORAGE_KEY,
+    SPLASH_SPARKS,
+    SPLASH_TOTAL_DURATION_MS,
+    getSplashTiming,
+    hasSeenBrandIntroInSession,
+    markBrandIntroSeenInSession,
     shouldPlayBrandIntro,
   } = await import('../src/utils/introLogic.ts');
 
-  assert.equal(BRAND_INTRO_VIDEO_SRC, '/assets/aistudio/nextgen-brand-intro.mp4');
-  assert.equal(ENERGY_ORB_VIDEO_SRC, '/assets/aistudio/nextgen-energy-orb.mp4');
-  assert.equal(INTRO_VIDEO_CROP.aspectRatio, '16:9');
-  assert.ok(INTRO_VIDEO_CROP.y + INTRO_VIDEO_CROP.height < 667); // excludes bottom-right watermark
-  assert.equal(ORB_VIDEO_SEGMENT.loopMode, 'ping-pong');
-  assert.ok(ORB_VIDEO_SEGMENT.startSec >= 1.0 && ORB_VIDEO_SEGMENT.endSec < 1.9);
+  assert.equal(ORIGINAL_LOGO_SRC, '/assets/aistudio/NEXTGEN-original-logo_2__3103891d.png');
+  assert.equal(SPLASH_TOTAL_DURATION_MS, 2500);
+  assert.equal(SPLASH_FADE_START_MS, 2000);
+  assert.equal(SPLASH_FADE_DURATION_MS, 500);
+  assert.equal(SPLASH_REDUCED_HOLD_MS, 800);
+  assert.ok(SPLASH_SPARKS.length >= 6 && SPLASH_SPARKS.length <= 8);
 
-  // Every fresh app launch plays the full cropped intro
+  assert.deepEqual(getSplashTiming(false), {
+    holdBeforeFadeMs: 2000,
+    fadeOutMs: 500,
+    totalMs: 2500,
+  });
+  assert.deepEqual(getSplashTiming(true), {
+    holdBeforeFadeMs: 800,
+    fadeOutMs: 250,
+    totalMs: 1050,
+  });
+
+  // First launch in a fresh session shows splash
   assert.equal(
     shouldPlayBrandIntro({
       autostartParam: null,
-      reducedMotion: false,
+      seenInSession: false,
     }),
     true
   );
 
-  // Reduced-motion accessibility preference skips auto-playing the full intro
+  // Repeat load/navigation within same session does not replay automatically
   assert.equal(
     shouldPlayBrandIntro({
       autostartParam: null,
-      reducedMotion: true,
+      seenInSession: true,
     }),
     false
   );
@@ -495,7 +561,7 @@ test('introLogic plays watermark-cropped intro on every fresh launch and defines
   assert.equal(
     shouldPlayBrandIntro({
       autostartParam: '1',
-      reducedMotion: false,
+      seenInSession: false,
     }),
     false
   );
@@ -504,11 +570,33 @@ test('introLogic plays watermark-cropped intro on every fresh launch and defines
   assert.equal(
     shouldPlayBrandIntro({
       autostartParam: '1',
-      reducedMotion: true,
+      seenInSession: true,
       forceReplay: true,
     }),
     true
   );
+
+  // Session storage helper tracks once-per-session safely
+  const store = new Map<string, string>();
+  const mockStorage = {
+    getItem: (k: string) => store.get(k) ?? null,
+    setItem: (k: string, v: string) => {
+      store.set(k, v);
+    },
+  };
+  assert.equal(hasSeenBrandIntroInSession(mockStorage), false);
+  markBrandIntroSeenInSession(mockStorage);
+  assert.equal(store.get(SPLASH_SESSION_STORAGE_KEY), '1');
+  assert.equal(hasSeenBrandIntroInSession(mockStorage), true);
+
+  // Verify BrandIntroOverlay uses no <video> or .mp4 file and preserves original logo src
+  const overlaySource = fs.readFileSync(
+    path.resolve(process.cwd(), 'src/components/common/BrandIntroOverlay.tsx'),
+    'utf8'
+  );
+  assert.equal(overlaySource.includes('<video'), false);
+  assert.equal(overlaySource.includes('.mp4'), false);
+  assert.equal(overlaySource.includes('ORIGINAL_LOGO_SRC'), true);
 });
 
 test('selectDiverseStarterPrompts always returns 4 distinct non-coding-dominated categories', async () => {
@@ -783,7 +871,7 @@ test('validateSignInForm enforces valid email and minimum password length cleanl
   const ok = validateSignInForm('  alex.morgan@example.com ', 'password123');
   assert.equal(ok.valid, true);
   assert.equal(ok.email, 'alex.morgan@example.com');
-  assert.equal(ok.displayName, 'Alex Morgan');
+  assert.equal(ok.displayName, '');
 });
 
 test('guestMode enforces 5-message daily quota, local-date reset, and locked feature rules', async () => {

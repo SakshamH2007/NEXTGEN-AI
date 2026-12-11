@@ -269,3 +269,103 @@ export function buildCreativeStudioPrompt(options: {
     userPrompt: options.input.trim(),
   };
 }
+
+export type ConnectionSummaryTone = 'online' | 'checking' | 'warning' | 'offline';
+
+export interface ConnectionSummary {
+  tone: ConnectionSummaryTone;
+  compactLabel: string;
+  desktopLabel: string;
+  headline: string;
+  detail: string;
+  studioLabel: string;
+}
+
+export function deriveConnectionSummary(input: {
+  browserOnline: boolean;
+  backendReachable: boolean;
+  connectivityStatus: 'online' | 'offline' | 'backend-unreachable';
+  isChecking: boolean;
+  hasCheckedOnce: boolean;
+  studioOverall?: 'ready' | 'degraded' | 'offline' | null;
+  studioHealthLoading?: boolean;
+  lastErrorReason?: string | null;
+}): ConnectionSummary {
+  if (!input.browserOnline || input.connectivityStatus === 'offline') {
+    return {
+      tone: 'offline',
+      compactLabel: 'Offline',
+      desktopLabel: 'Offline',
+      headline: 'No internet connection',
+      detail: input.lastErrorReason || 'Your device is offline. Reconnect to use AI chat and online tools.',
+      studioLabel: 'Offline',
+    };
+  }
+
+  if (!input.hasCheckedOnce && input.isChecking) {
+    return {
+      tone: 'checking',
+      compactLabel: 'Checking',
+      desktopLabel: 'Checking...',
+      headline: 'Checking connection',
+      detail: 'Verifying server and AI service availability.',
+      studioLabel: 'Checking',
+    };
+  }
+
+  if (!input.backendReachable || input.connectivityStatus === 'backend-unreachable') {
+    return {
+      tone: 'warning',
+      compactLabel: 'Issue',
+      desktopLabel: 'Server issue',
+      headline: 'Server unreachable',
+      detail:
+        input.lastErrorReason ||
+        'Internet appears active, but the NEXTGEN backend did not respond cleanly.',
+      studioLabel: 'Unavailable',
+    };
+  }
+
+  if (input.studioHealthLoading && !input.studioOverall) {
+    return {
+      tone: 'online',
+      compactLabel: 'Online',
+      desktopLabel: 'Connected',
+      headline: 'Connected',
+      detail: 'Server reachable. Checking AI Studio capabilities...',
+      studioLabel: 'Checking',
+    };
+  }
+
+  if (input.studioOverall === 'offline') {
+    return {
+      tone: 'warning',
+      compactLabel: 'Online',
+      desktopLabel: 'Connected · Setup',
+      headline: 'Server connected (API key needed)',
+      detail: 'Server is online, but Gemini or OpenRouter needs a configured session key.',
+      studioLabel: 'Key needed',
+    };
+  }
+
+  if (input.studioOverall === 'degraded') {
+    return {
+      tone: 'online',
+      compactLabel: 'Online',
+      desktopLabel: 'Connected',
+      headline: 'Connected (Partial Studio)',
+      detail: 'Core AI chat is online; some optional Studio preview features need extra key access.',
+      studioLabel: 'Partial',
+    };
+  }
+
+  return {
+    tone: 'online',
+    compactLabel: 'Online',
+    desktopLabel: 'Connected',
+    headline: 'All systems connected',
+    detail: 'Internet, NEXTGEN server, and core AI chat services are ready.',
+    studioLabel: 'Ready',
+  };
+}
+

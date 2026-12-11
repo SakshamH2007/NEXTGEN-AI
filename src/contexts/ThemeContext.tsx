@@ -34,6 +34,12 @@ function applyThemeToDocument(themeId: ThemeId) {
   } else {
     root.classList.remove('dark');
   }
+  const themeBg = meta.swatches[0].toLowerCase();
+  root.style.backgroundColor = themeBg;
+  const themeColorMeta = document.querySelector('meta[name="theme-color"]');
+  if (themeColorMeta) {
+    themeColorMeta.setAttribute('content', themeBg);
+  }
 }
 
 export function ThemeProvider({ children }: { children: React.ReactNode }) {

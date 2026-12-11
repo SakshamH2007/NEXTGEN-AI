@@ -8,12 +8,14 @@ import {
   Download,
   Eye,
   EyeOff,
+  Info,
   KeyRound,
   Loader2,
   Lock,
   LogIn,
-  LogOut,
+  MessageSquare,
   Palette,
+  PanelLeft,
   Plus,
   ShieldAlert,
   Sliders,
@@ -21,7 +23,6 @@ import {
   Terminal,
   Trash2,
   Upload,
-  User,
 } from 'lucide-react';
 import {
   InlineBanner,
@@ -41,14 +42,64 @@ import { sanitizeSlug } from '../utils/workspaceExpansionLogic.ts';
 
 type SettingsTab =
   | 'appearance'
+  | 'chat'
+  | 'sidebar'
+  | 'data'
+  | 'about'
   | 'providers'
-  | 'preferences'
   | 'personas'
-  | 'memory'
-  | 'account'
-  | 'data';
+  | 'memory';
 
 const PERSONA_COLORS = ['#22d3ee', '#3b82f6', '#a855f7', '#10b981', '#f59e0b', '#ec4899'];
+
+function SettingsSwitchRow({
+  id,
+  testId,
+  label,
+  description,
+  checked,
+  onToggle,
+}: {
+  id: string;
+  testId: string;
+  label: string;
+  description: string;
+  checked: boolean;
+  onToggle: (next: boolean) => void;
+}) {
+  return (
+    <div className="rounded-xl border border-[var(--ng-border)] bg-[var(--ng-bg-elevated)] p-3.5 sm:p-4 flex items-center justify-between gap-3">
+      <div className="min-w-0 flex-1 space-y-0.5">
+        <label
+          htmlFor={id}
+          className="block text-sm font-semibold text-[var(--ng-text)] cursor-pointer"
+        >
+          {label}
+        </label>
+        <p className="text-xs text-[var(--ng-text-muted)] leading-relaxed">{description}</p>
+      </div>
+      <button
+        id={id}
+        type="button"
+        role="switch"
+        aria-checked={checked}
+        data-testid={testId}
+        onClick={() => onToggle(!checked)}
+        className="min-w-[52px] min-h-[44px] flex items-center justify-center shrink-0 cursor-pointer rounded-xl"
+      >
+        <span
+          className={`w-11 h-6 rounded-full p-0.5 transition-colors flex items-center ${
+            checked
+              ? 'bg-[var(--ng-accent)] justify-end'
+              : 'bg-[var(--ng-surface-2)] border border-[var(--ng-border-strong)] justify-start'
+          }`}
+        >
+          <span className="w-5 h-5 rounded-full bg-white shadow-sm block" />
+        </span>
+      </button>
+    </div>
+  );
+}
 
 export function SettingsPage() {
   const {
@@ -61,12 +112,8 @@ export function SettingsPage() {
   } = useTheme();
   const {
     user,
-    gateUser,
     isGuest,
     openSignInModal,
-    signInWithGoogle,
-    signOutUser,
-    signOutGate,
   } = useAuth();
   const {
     models,
@@ -76,12 +123,16 @@ export function SettingsPage() {
     selectModel,
     connectProviderKey,
     disconnectProviderKey,
+    sidebarCollapsed,
+    setSidebarCollapsed,
+    displayPrefs,
+    reduceMotionActive,
+    updateDisplayPrefs,
+    clearLocalPreferences,
+    deleteDeviceChats,
     clearAllConversations,
     exportAllConversations,
     importConversationsFromFile,
-    guestMigrationCount,
-    removeGuestChats,
-    migrateGuestChatsToAccount,
     customInstructions,
     updateCustomInstructions,
     personalization,
@@ -113,7 +164,9 @@ export function SettingsPage() {
   const [showOrKey, setShowOrKey] = useState(false);
   const [showGemKey, setShowGemKey] = useState(false);
   const [validatingProvider, setValidatingProvider] = useState<ProviderId | null>(null);
-  const [confirmClearHistory, setConfirmClearHistory] = useState(false);
+  const [confirmClearPrefs, setConfirmClearPrefs] = useState(false);
+  const [confirmDeleteChats, setConfirmDeleteChats] = useState(false);
+  const [confirmClearCloudHistory, setConfirmClearCloudHistory] = useState(false);
 
   const [ciDraft, setCiDraft] = useState(customInstructions);
   const [newMemText, setNewMemText] = useState('');
@@ -126,7 +179,7 @@ export function SettingsPage() {
 
   const [snippetSlug, setSnippetSlug] = useState('');
   const [snippetTitle, setSnippetTitle] = useState('');
-  const [snippetCategory, setSnippetCategory] = useState('Custom');
+  const [snippetCategory, setSnippetCategory] = useState('Everyday');
   const [snippetContent, setSnippetContent] = useState('');
 
   const importInputRef = useRef<HTMLInputElement | null>(null);
@@ -135,17 +188,24 @@ export function SettingsPage() {
 
   useEffect(() => {
     if (!preferredSettingsTab) return;
+    const mapped =
+      preferredSettingsTab === 'preferences'
+        ? 'chat'
+        : preferredSettingsTab === 'account'
+          ? 'about'
+          : preferredSettingsTab;
     const validTabs: SettingsTab[] = [
       'appearance',
+      'chat',
+      'sidebar',
+      'data',
+      'about',
       'providers',
-      'preferences',
       'personas',
       'memory',
-      'account',
-      'data',
     ];
-    if (validTabs.includes(preferredSettingsTab as SettingsTab)) {
-      setActiveTab(preferredSettingsTab as SettingsTab);
+    if (validTabs.includes(mapped as SettingsTab)) {
+      setActiveTab(mapped as SettingsTab);
     }
     setPreferredSettingsTab(null);
   }, [preferredSettingsTab, setPreferredSettingsTab]);
@@ -164,17 +224,18 @@ export function SettingsPage() {
 
   const tabs: SegmentedTabItem<SettingsTab>[] = [
     { id: 'appearance', label: 'Appearance', icon: <Palette className="w-3.5 h-3.5 text-[var(--ng-cyan)]" /> },
+    { id: 'chat', label: 'Chat', icon: <MessageSquare className="w-3.5 h-3.5 text-[var(--ng-cyan)]" /> },
+    { id: 'sidebar', label: 'Sidebar', icon: <PanelLeft className="w-3.5 h-3.5 text-[var(--ng-cyan)]" /> },
+    { id: 'data', label: 'Data on this device', icon: <Database className="w-3.5 h-3.5 text-[var(--ng-cyan)]" /> },
+    { id: 'about', label: 'About', icon: <Info className="w-3.5 h-3.5 text-[var(--ng-cyan)]" /> },
     { id: 'providers', label: 'Providers', icon: <KeyRound className="w-3.5 h-3.5 text-[var(--ng-cyan)]" /> },
-    { id: 'preferences', label: 'Preferences', icon: <Sliders className="w-3.5 h-3.5 text-[var(--ng-cyan)]" /> },
     {
       id: 'personas',
-      label: 'Personas & /Slash Prompts',
+      label: 'Personas & Prompts',
       icon: <Sparkles className="w-3.5 h-3.5 text-[var(--ng-cyan)]" />,
       badge: personas.length + promptSnippets.length,
     },
     { id: 'memory', label: 'Memory', icon: <Brain className="w-3.5 h-3.5 text-[var(--ng-cyan)]" />, badge: memories.length },
-    { id: 'account', label: 'Account', icon: <User className="w-3.5 h-3.5 text-[var(--ng-cyan)]" /> },
-    { id: 'data', label: 'Data & Privacy', icon: <Database className="w-3.5 h-3.5 text-[var(--ng-cyan)]" /> },
   ];
 
   const handleConnectKey = async (
@@ -238,7 +299,7 @@ export function SettingsPage() {
     await createPromptSnippet({
       slug,
       title: snippetTitle.trim(),
-      category: snippetCategory.trim() || 'Custom',
+      category: snippetCategory.trim() || 'Everyday',
       content: snippetContent,
     });
     setSnippetSlug('');
@@ -359,14 +420,14 @@ export function SettingsPage() {
           <div className="flex items-center justify-between gap-2 flex-wrap">
             <div>
               <h2 className="font-display font-bold text-base text-[var(--ng-text)]">
-                Workspace Themes (Live Preview)
+                Appearance Themes
               </h2>
               <p className="text-xs text-[var(--ng-text-muted)] mt-0.5">
-                Preview Midnight, Aurora, Sunrise, or Light before applying. All themes meet WCAG AA contrast.
+                Choose Midnight, Aurora, Sunrise, or Light. Your choice is saved in browser localStorage as a display preference only.
               </p>
             </div>
             <span className="text-xs font-mono tabular-nums text-[var(--ng-text-soft)]">
-              4 Themes · WCAG AA
+              4 Themes · Display only
             </span>
           </div>
 
@@ -520,9 +581,42 @@ export function SettingsPage() {
         </SectionCard>
       )}
 
-      {/* 3. PREFERENCES */}
-      {activeTab === 'preferences' && (
+      {/* 2. CHAT */}
+      {activeTab === 'chat' && (
         <div className="space-y-6">
+          <SectionCard className="space-y-4">
+            <div className="space-y-0.5">
+              <h2 className="font-display font-bold text-base text-[var(--ng-text)]">
+                Chat Display &amp; Motion
+              </h2>
+              <p className="text-xs text-[var(--ng-text-muted)]">
+                Saved in browser storage on this device as display preferences only.
+              </p>
+            </div>
+
+            <div className="space-y-3">
+              <SettingsSwitchRow
+                id="toggle-show-message-actions"
+                testId="toggle-show-message-actions"
+                label="Show message actions by default"
+                description="Keep copy, read aloud, and feedback buttons visible below every message without hovering."
+                checked={displayPrefs.showMessageActionsByDefault}
+                onToggle={(next) => updateDisplayPrefs({ showMessageActionsByDefault: next })}
+              />
+
+              <SettingsSwitchRow
+                id="toggle-reduce-motion"
+                testId="toggle-reduce-motion"
+                label="Reduce motion"
+                description={`Override your system setting to pause decorative movement and feature tour autoplay.${
+                  reduceMotionActive ? ' Currently active.' : ''
+                }`}
+                checked={displayPrefs.reduceMotionOverride}
+                onToggle={(next) => updateDisplayPrefs({ reduceMotionOverride: next })}
+              />
+            </div>
+          </SectionCard>
+
           <SectionCard className="space-y-4">
             <h2 className="font-display font-bold text-base text-[var(--ng-text)]">
               Default AI Preferences
@@ -590,8 +684,8 @@ export function SettingsPage() {
                   type="text"
                   value={ciDraft.preferredLanguage}
                   onChange={(e) => setCiDraft((d) => ({ ...d, preferredLanguage: e.target.value }))}
-                  placeholder="e.g., English, Spanish, Japanese"
-                  className="w-full h-10 px-3 rounded-xl border border-[var(--ng-border)] bg-[var(--ng-bg-elevated)] text-sm text-[var(--ng-text)] focus:outline-none focus:border-[var(--ng-border-strong)]"
+                  placeholder="e.g., English, Hindi, Spanish"
+                  className="w-full min-h-[44px] px-3 rounded-xl border border-[var(--ng-border)] bg-[var(--ng-bg-elevated)] text-sm text-[var(--ng-text)] focus:outline-none focus:border-[var(--ng-border-strong)]"
                 />
               </label>
 
@@ -607,7 +701,7 @@ export function SettingsPage() {
                       detailLevel: e.target.value as 'concise' | 'balanced' | 'detailed',
                     }))
                   }
-                  className="w-full h-10 px-3 rounded-xl border border-[var(--ng-border)] bg-[var(--ng-bg-elevated)] text-sm text-[var(--ng-text)] focus:outline-none focus:border-[var(--ng-border-strong)]"
+                  className="w-full min-h-[44px] px-3 rounded-xl border border-[var(--ng-border)] bg-[var(--ng-bg-elevated)] text-sm text-[var(--ng-text)] focus:outline-none focus:border-[var(--ng-border-strong)]"
                 >
                   <option value="concise">Concise</option>
                   <option value="balanced">Balanced</option>
@@ -623,21 +717,21 @@ export function SettingsPage() {
                   type="text"
                   value={ciDraft.responseStyle}
                   onChange={(e) => setCiDraft((d) => ({ ...d, responseStyle: e.target.value }))}
-                  placeholder="e.g., Direct, collaborative, structured headings"
-                  className="w-full h-10 px-3 rounded-xl border border-[var(--ng-border)] bg-[var(--ng-bg-elevated)] text-sm text-[var(--ng-text)] focus:outline-none focus:border-[var(--ng-border-strong)]"
+                  placeholder="e.g., Warm, clear, easy-to-scan headings"
+                  className="w-full min-h-[44px] px-3 rounded-xl border border-[var(--ng-border)] bg-[var(--ng-bg-elevated)] text-sm text-[var(--ng-text)] focus:outline-none focus:border-[var(--ng-border-strong)]"
                 />
               </label>
 
               <label className="block space-y-1">
                 <span className="text-xs font-semibold text-[var(--ng-text-muted)]">
-                  Coding Stack Preferences
+                  Writing &amp; Format Preferences
                 </span>
                 <input
                   type="text"
                   value={ciDraft.codingPreferences}
                   onChange={(e) => setCiDraft((d) => ({ ...d, codingPreferences: e.target.value }))}
-                  placeholder="e.g., TypeScript strict mode, Tailwind, functional React"
-                  className="w-full h-10 px-3 rounded-xl border border-[var(--ng-border)] bg-[var(--ng-bg-elevated)] text-sm text-[var(--ng-text)] focus:outline-none focus:border-[var(--ng-border-strong)]"
+                  placeholder="e.g., Short bullet points, plain everyday words, clear examples"
+                  className="w-full min-h-[44px] px-3 rounded-xl border border-[var(--ng-border)] bg-[var(--ng-bg-elevated)] text-sm text-[var(--ng-text)] focus:outline-none focus:border-[var(--ng-border-strong)]"
                 />
               </label>
             </div>
@@ -650,7 +744,7 @@ export function SettingsPage() {
                 rows={3}
                 value={ciDraft.additionalContext}
                 onChange={(e) => setCiDraft((d) => ({ ...d, additionalContext: e.target.value }))}
-                placeholder="Optional role, goals, or formatting preferences..."
+                placeholder="Optional interests, goals, or formatting preferences..."
                 className="w-full rounded-xl border border-[var(--ng-border)] bg-[var(--ng-bg-elevated)] p-3 text-sm text-[var(--ng-text)] focus:outline-none focus:border-[var(--ng-border-strong)]"
               />
             </label>
@@ -658,12 +752,51 @@ export function SettingsPage() {
             <button
               type="button"
               onClick={() => void updateCustomInstructions(ciDraft)}
-              className="min-h-[40px] px-4 rounded-xl bg-[var(--ng-accent)] hover:bg-[var(--ng-accent-hover)] text-[var(--ng-accent-fg)] text-xs font-semibold cursor-pointer whitespace-nowrap"
+              className="min-h-[44px] px-4 rounded-xl bg-[var(--ng-accent)] hover:bg-[var(--ng-accent-hover)] text-[var(--ng-accent-fg)] text-xs font-semibold cursor-pointer whitespace-nowrap"
             >
               Save Custom Instructions
             </button>
           </SectionCard>
         </div>
+      )}
+
+      {/* 3. SIDEBAR */}
+      {activeTab === 'sidebar' && (
+        <SectionCard className="space-y-4">
+          <div className="space-y-0.5">
+            <h2 className="font-display font-bold text-base text-[var(--ng-text)]">
+              Sidebar
+            </h2>
+            <p className="text-xs text-[var(--ng-text-muted)]">
+              Control how the desktop navigation bar opens on this device. Saved as a display preference only.
+            </p>
+          </div>
+
+          <SettingsSwitchRow
+            id="toggle-start-sidebar-collapsed"
+            testId="toggle-start-sidebar-collapsed"
+            label="Start with sidebar collapsed"
+            description="Open NEXTGEN AI in the compact 64px icon rail view on desktop by default."
+            checked={displayPrefs.startSidebarCollapsed}
+            onToggle={(next) => updateDisplayPrefs({ startSidebarCollapsed: next })}
+          />
+
+          <div className="rounded-xl border border-[var(--ng-border)] bg-[var(--ng-bg-elevated)] p-3.5 sm:p-4 flex flex-wrap items-center justify-between gap-3">
+            <div className="min-w-0">
+              <p className="text-xs font-semibold text-[var(--ng-text)]">Current sidebar state</p>
+              <p className="text-xs text-[var(--ng-text-muted)]">
+                {sidebarCollapsed ? 'Collapsed (64px icon rail)' : 'Expanded (260px navigation bar)'}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setSidebarCollapsed(!sidebarCollapsed)}
+              className="min-h-[44px] px-4 py-2 rounded-xl border border-[var(--ng-border)] bg-[var(--ng-surface)] hover:bg-[var(--ng-surface-2)] text-xs font-semibold text-[var(--ng-text)] cursor-pointer whitespace-nowrap"
+            >
+              {sidebarCollapsed ? 'Expand now' : 'Collapse now'}
+            </button>
+          </div>
+        </SectionCard>
       )}
 
       {/* 3B. PERSONAS & SLASH PROMPTS */}
@@ -705,7 +838,7 @@ export function SettingsPage() {
                     type="text"
                     value={personaName}
                     onChange={(e) => setPersonaName(e.target.value)}
-                    placeholder="e.g., Security Auditor"
+                    placeholder="e.g., Travel & Event Planner"
                     className="w-full h-10 px-3 rounded-xl border border-[var(--ng-border)] bg-[var(--ng-surface)] text-sm text-[var(--ng-text)] focus:outline-none focus:border-[var(--ng-border-strong)]"
                   />
                 </label>
@@ -717,7 +850,7 @@ export function SettingsPage() {
                     type="text"
                     value={personaTagline}
                     onChange={(e) => setPersonaTagline(e.target.value)}
-                    placeholder="e.g., Threat modeling, OWASP checks, and concise fixes"
+                    placeholder="e.g., Organized itineraries, checklists, and clear budgets"
                     className="w-full h-10 px-3 rounded-xl border border-[var(--ng-border)] bg-[var(--ng-surface)] text-sm text-[var(--ng-text)] focus:outline-none focus:border-[var(--ng-border-strong)]"
                   />
                 </label>
@@ -857,7 +990,7 @@ export function SettingsPage() {
                     type="text"
                     value={snippetSlug}
                     onChange={(e) => setSnippetSlug(e.target.value)}
-                    placeholder="e.g., refactor"
+                    placeholder="e.g., summary"
                     className="w-full h-10 px-3 rounded-xl border border-[var(--ng-border)] bg-[var(--ng-surface)] text-sm font-mono text-[var(--ng-text)] focus:outline-none focus:border-[var(--ng-border-strong)]"
                   />
                 </label>
@@ -869,7 +1002,7 @@ export function SettingsPage() {
                     type="text"
                     value={snippetTitle}
                     onChange={(e) => setSnippetTitle(e.target.value)}
-                    placeholder="e.g., Clean TypeScript Refactor"
+                    placeholder="e.g., Clear Everyday Summary"
                     className="w-full h-10 px-3 rounded-xl border border-[var(--ng-border)] bg-[var(--ng-surface)] text-sm text-[var(--ng-text)] focus:outline-none focus:border-[var(--ng-border-strong)]"
                   />
                 </label>
@@ -881,7 +1014,7 @@ export function SettingsPage() {
                     type="text"
                     value={snippetCategory}
                     onChange={(e) => setSnippetCategory(e.target.value)}
-                    placeholder="Engineering"
+                    placeholder="Everyday"
                     className="w-full h-10 px-3 rounded-xl border border-[var(--ng-border)] bg-[var(--ng-surface)] text-sm text-[var(--ng-text)] focus:outline-none focus:border-[var(--ng-border-strong)]"
                   />
                 </label>
@@ -895,7 +1028,7 @@ export function SettingsPage() {
                   rows={2}
                   value={snippetContent}
                   onChange={(e) => setSnippetContent(e.target.value)}
-                  placeholder="Refactor the following module for readability, zero duplication, and strict types: {{selection}}"
+                  placeholder="Summarize the main points of this text in three short bullets: {{selection}}"
                   className="w-full rounded-xl border border-[var(--ng-border)] bg-[var(--ng-surface)] p-3 text-sm text-[var(--ng-text)] focus:outline-none focus:border-[var(--ng-border-strong)]"
                 />
               </label>
@@ -1037,7 +1170,7 @@ export function SettingsPage() {
               type="text"
               value={newMemText}
               onChange={(e) => setNewMemText(e.target.value)}
-              placeholder="e.g., Prefer concise TypeScript examples with strict types"
+              placeholder="e.g., Prefer short, plain-language answers with clear steps"
               className="flex-1 h-10 px-3 rounded-xl border border-[var(--ng-border)] bg-[var(--ng-bg-elevated)] text-sm text-[var(--ng-text)] focus:outline-none focus:border-[var(--ng-border-strong)]"
             />
             <button
@@ -1104,141 +1237,121 @@ export function SettingsPage() {
         </SectionCard>
       )}
 
-      {/* 5. ACCOUNT */}
-      {activeTab === 'account' && (
-        <SectionCard className="space-y-4">
-          <div className="flex items-center gap-2.5">
-            <User className="w-5 h-5 text-[var(--ng-cyan)]" />
-            <h2 className="font-display font-bold text-base text-[var(--ng-text)]">
-              Account &amp; Sync
-            </h2>
-          </div>
-
-          {gateUser && (
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 rounded-xl border border-[var(--ng-border)] bg-[var(--ng-bg-elevated)] p-4">
-              <div className="space-y-1 min-w-0">
-                <p className="text-sm font-semibold text-[var(--ng-text)] truncate">
-                  {(gateUser.displayName && !gateUser.displayName.includes('@') && gateUser.displayName.toLowerCase() !== 'member') ? gateUser.displayName : 'Signed In'}
-                </p>
-                <p className="text-xs text-[var(--ng-text-muted)] truncate">
-                  {gateUser.email} · UI Sign-In Gate active for this browser session
-                </p>
-              </div>
-              <button
-                type="button"
-                data-testid="settings-sign-out-btn"
-                onClick={() => void signOutGate()}
-                className="min-h-[44px] sm:min-h-[40px] px-4 py-2 inline-flex items-center justify-center gap-2 rounded-xl border border-[var(--ng-border)] bg-[var(--ng-surface)] hover:bg-[var(--ng-surface-2)] text-xs font-semibold text-[var(--ng-text)] shrink-0 cursor-pointer whitespace-nowrap"
-              >
-                <LogOut className="w-4 h-4" />
-                <span>Sign out</span>
-              </button>
-            </div>
-          )}
-
-          {isGuest ? (
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 rounded-xl border border-[var(--ng-border)] bg-[var(--ng-bg-elevated)] p-4">
-              <div className="space-y-1">
-                <p className="text-sm font-semibold text-[var(--ng-text)]">Using Guest Mode</p>
-                <p className="text-xs text-[var(--ng-text-muted)] leading-relaxed">
-                  Guest chats use the default model (5 free messages/day) and are not saved to
-                  History. Sign in with Google or email anytime to unlock all features.
-                </p>
-              </div>
-              <div className="flex flex-wrap items-center gap-2 shrink-0">
-                <button
-                  type="button"
-                  data-testid="settings-open-signin-btn"
-                  onClick={openSignInModal}
-                  className="min-h-[44px] px-4 py-2 inline-flex items-center justify-center gap-2 rounded-xl bg-[var(--ng-accent)] hover:bg-[var(--ng-accent-hover)] text-[var(--ng-accent-fg)] text-xs sm:text-sm font-semibold cursor-pointer whitespace-nowrap"
-                >
-                  <LogIn className="w-4 h-4" />
-                  <span>Sign in</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => void signInWithGoogle()}
-                  className="min-h-[44px] px-4 py-2 inline-flex items-center justify-center gap-2 rounded-xl border border-[var(--ng-border-strong)] bg-[var(--ng-surface)] hover:bg-[var(--ng-surface-2)] text-xs sm:text-sm font-semibold text-[var(--ng-text)] cursor-pointer whitespace-nowrap"
-                >
-                  <span>Continue with Google</span>
-                </button>
-              </div>
-            </div>
-          ) : !user && gateUser ? null : (
-            <div className="space-y-3">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 rounded-xl border border-[var(--ng-border)] bg-[var(--ng-bg-elevated)] p-4">
-                <div className="flex items-center gap-3 min-w-0">
-                  {user?.photoURL ? (
-                    <img
-                      src={user.photoURL}
-                      alt={user.displayName || 'Account avatar'}
-                      className="w-10 h-10 rounded-xl object-cover shrink-0"
-                      referrerPolicy="no-referrer"
-                    />
-                  ) : (
-                    <div className="w-10 h-10 rounded-xl bg-[var(--ng-accent-soft)] flex items-center justify-center text-[var(--ng-cyan)] shrink-0">
-                      <User className="w-5 h-5" />
-                    </div>
-                  )}
-                  <div className="min-w-0">
-                    <p className="text-sm font-semibold text-[var(--ng-text)] truncate">
-                      {(user?.displayName && !user.displayName.includes('@') && user.displayName.toLowerCase() !== 'member') ? user.displayName : 'Signed In'}
-                    </p>
-                    <p className="text-xs text-[var(--ng-text-muted)] truncate">{user?.email}</p>
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => void signOutUser()}
-                  className="min-h-[44px] sm:min-h-[40px] px-4 py-2 inline-flex items-center justify-center gap-2 rounded-xl border border-[var(--ng-border)] bg-[var(--ng-surface)] hover:bg-[var(--ng-surface-2)] text-xs font-semibold text-[var(--ng-text)] shrink-0 cursor-pointer whitespace-nowrap"
-                >
-                  <LogOut className="w-4 h-4" />
-                  <span>Sign Out Cloud Sync</span>
-                </button>
-              </div>
-
-              {guestMigrationCount > 0 && (
-                <div className="flex items-center justify-between gap-3 rounded-xl border border-[var(--ng-border-strong)] bg-[var(--ng-accent-soft)] p-3.5 flex-wrap">
-                  <div className="flex items-center gap-2 text-xs sm:text-sm text-[var(--ng-text)]">
-                    <CloudUpload className="w-4 h-4 text-[var(--ng-cyan)] shrink-0" />
-                    <span>
-                      Migrate {guestMigrationCount} local guest conversation
-                      {guestMigrationCount === 1 ? '' : 's'} to your cloud account.
-                    </span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => void migrateGuestChatsToAccount()}
-                      className="px-3.5 py-1.5 rounded-lg bg-[var(--ng-accent)] hover:bg-[var(--ng-accent-hover)] text-[var(--ng-accent-fg)] text-xs font-semibold cursor-pointer transition-colors whitespace-nowrap"
-                    >
-                      Migrate Now
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => void removeGuestChats()}
-                      title="Remove local guest conversations"
-                      className="px-2.5 py-1.5 rounded-lg border border-[var(--ng-border)] hover:bg-[var(--ng-surface-2)] text-xs text-[var(--ng-text-muted)] hover:text-[var(--ng-danger)] cursor-pointer flex items-center gap-1.5 transition-colors whitespace-nowrap"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                      <span>Remove</span>
-                    </button>
-                  </div>
-                </div>
-              )}
-            </div>
-          )}
-        </SectionCard>
-      )}
-
-      {/* 6. DATA & PRIVACY */}
+      {/* 4. DATA ON THIS DEVICE */}
       {activeTab === 'data' && (
         <SectionCard className="space-y-4">
           <div className="flex items-center gap-2.5">
-            <ShieldAlert className="w-5 h-5 text-[var(--ng-cyan)]" />
-            <h2 className="font-display font-bold text-base text-[var(--ng-text)]">
-              Data Export, Import &amp; Privacy
-            </h2>
+            <ShieldAlert className="w-5 h-5 text-[var(--ng-cyan)] shrink-0" />
+            <div>
+              <h2 className="font-display font-bold text-base text-[var(--ng-text)]">
+                Data on this device
+              </h2>
+              <p className="text-xs text-[var(--ng-text-muted)]">
+                Manage display settings separately from your saved conversations.
+              </p>
+            </div>
+          </div>
+
+          {/* Clear local preferences ONLY */}
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl border border-[var(--ng-border)] bg-[var(--ng-bg-elevated)] p-4">
+            <div className="min-w-0 space-y-0.5">
+              <p className="text-sm font-semibold text-[var(--ng-text)]">
+                Clear local preferences
+              </p>
+              <p className="text-xs text-[var(--ng-text-muted)] leading-relaxed">
+                Resets only your theme, message action display, reduce motion, and sidebar startup preference. Your saved chats are not deleted.
+              </p>
+            </div>
+            {confirmClearPrefs ? (
+              <div
+                role="alertdialog"
+                aria-label="Confirm clear local preferences"
+                className="flex flex-wrap items-center gap-2 shrink-0"
+              >
+                <button
+                  type="button"
+                  data-testid="confirm-clear-prefs-btn"
+                  onClick={() => {
+                    setConfirmClearPrefs(false);
+                    clearLocalPreferences();
+                  }}
+                  className="min-h-[44px] px-3.5 py-2 rounded-xl bg-[var(--ng-accent)] hover:bg-[var(--ng-accent-hover)] text-[var(--ng-accent-fg)] text-xs font-semibold cursor-pointer whitespace-nowrap"
+                >
+                  Confirm Clear Preferences
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setConfirmClearPrefs(false)}
+                  className="min-h-[44px] px-3 py-2 rounded-xl border border-[var(--ng-border)] text-xs text-[var(--ng-text-muted)] hover:text-[var(--ng-text)] cursor-pointer"
+                >
+                  Cancel
+                </button>
+              </div>
+            ) : (
+              <button
+                type="button"
+                data-testid="clear-local-prefs-btn"
+                onClick={() => {
+                  setConfirmDeleteChats(false);
+                  setConfirmClearPrefs(true);
+                }}
+                className="min-h-[44px] px-4 py-2 inline-flex items-center justify-center gap-2 rounded-xl border border-[var(--ng-border-strong)] bg-[var(--ng-surface)] hover:bg-[var(--ng-surface-2)] text-xs font-semibold text-[var(--ng-text)] shrink-0 cursor-pointer whitespace-nowrap"
+              >
+                <Sliders className="w-4 h-4 text-[var(--ng-cyan)]" />
+                <span>Clear local preferences</span>
+              </button>
+            )}
+          </div>
+
+          {/* Separate Delete all chats on this device action */}
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl border border-[var(--ng-danger)]/35 bg-[var(--ng-bg-elevated)] p-4">
+            <div className="min-w-0 space-y-0.5">
+              <p className="text-sm font-semibold text-[var(--ng-text)]">
+                Delete all chats on this device
+              </p>
+              <p className="text-xs text-[var(--ng-text-muted)] leading-relaxed">
+                Permanently deletes local chat history stored in this browser. Display preferences are not touched.
+              </p>
+            </div>
+            {confirmDeleteChats ? (
+              <div
+                role="alertdialog"
+                aria-label="Confirm delete all chats on this device"
+                className="flex flex-wrap items-center gap-2 shrink-0"
+              >
+                <button
+                  type="button"
+                  data-testid="confirm-delete-device-chats-btn"
+                  onClick={() => {
+                    setConfirmDeleteChats(false);
+                    deleteDeviceChats();
+                  }}
+                  className="min-h-[44px] px-3.5 py-2 rounded-xl bg-[var(--ng-danger)] text-white text-xs font-semibold cursor-pointer whitespace-nowrap"
+                >
+                  Confirm Delete All Chats
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setConfirmDeleteChats(false)}
+                  className="min-h-[44px] px-3 py-2 rounded-xl border border-[var(--ng-border)] text-xs text-[var(--ng-text-muted)] hover:text-[var(--ng-text)] cursor-pointer"
+                >
+                  Cancel
+                </button>
+              </div>
+            ) : (
+              <button
+                type="button"
+                data-testid="delete-device-chats-btn"
+                onClick={() => {
+                  setConfirmClearPrefs(false);
+                  setConfirmDeleteChats(true);
+                }}
+                className="min-h-[44px] px-4 py-2 inline-flex items-center justify-center gap-2 rounded-xl border border-[var(--ng-danger)]/45 text-xs font-semibold text-[var(--ng-danger)] hover:bg-[var(--ng-danger-soft)] shrink-0 cursor-pointer whitespace-nowrap"
+              >
+                <Trash2 className="w-4 h-4" />
+                <span>Delete all chats on this device</span>
+              </button>
+            )}
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -1261,7 +1374,7 @@ export function SettingsPage() {
                   }
                   void exportAllConversations();
                 }}
-                className="min-h-[38px] px-3.5 py-2 self-start inline-flex items-center gap-2 rounded-xl border border-[var(--ng-border-strong)] bg-[var(--ng-surface)] hover:bg-[var(--ng-surface-2)] text-xs font-semibold text-[var(--ng-text)] cursor-pointer whitespace-nowrap"
+                className="min-h-[44px] px-3.5 py-2 self-start inline-flex items-center gap-2 rounded-xl border border-[var(--ng-border-strong)] bg-[var(--ng-surface)] hover:bg-[var(--ng-surface-2)] text-xs font-semibold text-[var(--ng-text)] cursor-pointer whitespace-nowrap"
               >
                 {isGuest ? (
                   <>
@@ -1297,7 +1410,7 @@ export function SettingsPage() {
                   }
                   importInputRef.current?.click();
                 }}
-                className="min-h-[38px] px-3.5 py-2 self-start inline-flex items-center gap-2 rounded-xl border border-[var(--ng-border-strong)] bg-[var(--ng-surface)] hover:bg-[var(--ng-surface-2)] text-xs font-semibold text-[var(--ng-text)] cursor-pointer whitespace-nowrap"
+                className="min-h-[44px] px-3.5 py-2 self-start inline-flex items-center gap-2 rounded-xl border border-[var(--ng-border-strong)] bg-[var(--ng-surface)] hover:bg-[var(--ng-surface-2)] text-xs font-semibold text-[var(--ng-text)] cursor-pointer whitespace-nowrap"
               >
                 {isGuest ? (
                   <>
@@ -1314,55 +1427,99 @@ export function SettingsPage() {
             </div>
           </div>
 
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl border border-[var(--ng-border)] bg-[var(--ng-bg-elevated)] p-4">
+          {user && (
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl border border-[var(--ng-border)] bg-[var(--ng-bg-elevated)] p-4">
+              <div>
+                <p className="text-sm font-semibold text-[var(--ng-text)]">
+                  Clear Cloud Conversation History
+                </p>
+                <p className="text-xs text-[var(--ng-text-muted)]">
+                  Permanently remove saved conversations from your signed-in cloud account.
+                </p>
+              </div>
+              {confirmClearCloudHistory ? (
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setConfirmClearCloudHistory(false);
+                      void clearAllConversations();
+                    }}
+                    className="min-h-[44px] px-3.5 py-2 rounded-xl bg-[var(--ng-danger)] text-white text-xs font-semibold cursor-pointer whitespace-nowrap"
+                  >
+                    Confirm Delete Cloud History
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setConfirmClearCloudHistory(false)}
+                    className="min-h-[44px] px-3 py-2 rounded-xl border border-[var(--ng-border)] text-xs text-[var(--ng-text-muted)] hover:text-[var(--ng-text)] cursor-pointer"
+                  >
+                    Cancel
+                  </button>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setConfirmClearCloudHistory(true)}
+                  className="min-h-[44px] px-4 py-2 inline-flex items-center gap-2 rounded-xl border border-[var(--ng-danger)]/40 text-xs font-semibold text-[var(--ng-danger)] hover:bg-[var(--ng-danger-soft)] shrink-0 cursor-pointer whitespace-nowrap"
+                >
+                  <CloudUpload className="w-4 h-4" />
+                  <span>Clear Cloud History</span>
+                </button>
+              )}
+            </div>
+          )}
+        </SectionCard>
+      )}
+
+      {/* 5. ABOUT */}
+      {activeTab === 'about' && (
+        <SectionCard className="space-y-4">
+          <div className="flex items-center gap-2.5">
+            <Info className="w-5 h-5 text-[var(--ng-cyan)] shrink-0" />
             <div>
-              <p className="text-sm font-semibold text-[var(--ng-text)]">
-                Clear {!user ? 'Local' : 'Cloud'} Conversation History
-              </p>
+              <h2 className="font-display font-bold text-base text-[var(--ng-text)]">
+                NEXTGEN AI
+              </h2>
               <p className="text-xs text-[var(--ng-text-muted)]">
-                Permanently remove all saved conversations and messages from{' '}
-                {!user ? 'this browser' : 'your Firestore account'}.
+                Plain-language privacy and device storage summary
               </p>
             </div>
-            {confirmClearHistory ? (
-              <div className="flex items-center gap-2 shrink-0">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setConfirmClearHistory(false);
-                    void clearAllConversations();
-                  }}
-                  className="px-3.5 py-2 rounded-xl bg-[var(--ng-danger)] text-white text-xs font-semibold cursor-pointer whitespace-nowrap"
-                >
-                  Confirm Delete All
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setConfirmClearHistory(false)}
-                  className="px-3 py-2 rounded-xl border border-[var(--ng-border)] text-xs text-[var(--ng-text-muted)] hover:text-[var(--ng-text)] cursor-pointer"
-                >
-                  Cancel
-                </button>
-              </div>
-            ) : (
-              <button
-                type="button"
-                onClick={() => setConfirmClearHistory(true)}
-                className="min-h-[40px] px-4 py-2 inline-flex items-center gap-2 rounded-xl border border-[var(--ng-danger)]/40 text-xs font-semibold text-[var(--ng-danger)] hover:bg-[var(--ng-danger-soft)] shrink-0 cursor-pointer whitespace-nowrap"
-              >
-                <Trash2 className="w-4 h-4" />
-                <span>Clear Conversations</span>
-              </button>
-            )}
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="rounded-xl border border-[var(--ng-border)] bg-[var(--ng-bg-elevated)] p-4 space-y-2">
+              <p className="text-sm font-semibold text-[var(--ng-text)]">
+                What is stored on this device
+              </p>
+              <p className="text-xs text-[var(--ng-text-muted)] leading-relaxed">
+                Your browser keeps only display and workspace preferences on this device: selected theme, display settings (message actions, reduce motion, sidebar startup state), saved prompt templates, and the daily guest message counter.
+              </p>
+            </div>
+
+            <div className="rounded-xl border border-[var(--ng-border)] bg-[var(--ng-bg-elevated)] p-4 space-y-2">
+              <p className="text-sm font-semibold text-[var(--ng-text)]">
+                What is not stored on this device
+              </p>
+              <p className="text-xs text-[var(--ng-text-muted)] leading-relaxed">
+                No API keys and no server secrets are stored in browser localStorage, frontend bundles, or profile state. Model requests pass through the server proxy.
+              </p>
+            </div>
           </div>
 
           <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-[var(--ng-border)] text-xs text-[var(--ng-text-muted)]">
-            <span>NEXTGEN AI 3.0 — Multi-Provider Workspace.</span>
-            <div className="flex items-center gap-4">
+            <button
+              type="button"
+              onClick={() => setSection('profile')}
+              className="min-h-[44px] inline-flex items-center gap-1 text-[var(--ng-cyan)] hover:underline cursor-pointer"
+            >
+              <span>View Profile &amp; Guest Status</span>
+            </button>
+            <div className="flex flex-wrap items-center gap-3">
               <button
                 type="button"
                 onClick={() => setSection('how-to-use')}
-                className="inline-flex items-center gap-1 text-[var(--ng-cyan)] hover:underline cursor-pointer"
+                className="min-h-[44px] inline-flex items-center gap-1 text-[var(--ng-cyan)] hover:underline cursor-pointer"
               >
                 <BookOpen className="w-3.5 h-3.5" />
                 <span>How to Use Guide</span>
@@ -1370,7 +1527,7 @@ export function SettingsPage() {
               <button
                 type="button"
                 onClick={() => setSection('welcome')}
-                className="text-[var(--ng-cyan)] hover:underline cursor-pointer"
+                className="min-h-[44px] text-[var(--ng-cyan)] hover:underline cursor-pointer"
               >
                 Replay Welcome Onboarding
               </button>

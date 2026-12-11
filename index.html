@@ -19,6 +19,52 @@
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="NEXTGEN AI" />
+    <style>
+      html,
+      body,
+      #root {
+        background-color: #070b19;
+        color: #f1f5f9;
+        margin: 0;
+        padding: 0;
+        min-height: 100%;
+      }
+    </style>
+    <script>
+      (function () {
+        try {
+          var raw = window.localStorage.getItem('nextgen_theme_v1');
+          var theme = 'midnight';
+          if (raw === 'aurora' || raw === 'emerald-galaxy' || raw === 'ocean-emerald') {
+            theme = 'aurora';
+          } else if (raw === 'sunrise' || raw === 'sunset') {
+            theme = 'sunrise';
+          } else if (
+            raw === 'light' ||
+            raw === 'crystal' ||
+            raw === 'pure-light' ||
+            raw === 'arctic' ||
+            raw === 'lavender-dream' ||
+            raw === 'lavender-light'
+          ) {
+            theme = 'light';
+          }
+          var colors = {
+            midnight: '#070b19',
+            aurora: '#041118',
+            sunrise: '#fff8f3',
+            light: '#f8fafc',
+          };
+          var isDark = theme === 'midnight' || theme === 'aurora';
+          var root = document.documentElement;
+          root.setAttribute('data-theme', theme);
+          root.classList.toggle('dark', isDark);
+          root.style.backgroundColor = colors[theme];
+          var meta = document.querySelector('meta[name="theme-color"]');
+          if (meta) meta.setAttribute('content', colors[theme]);
+        } catch (e) {}
+      })();
+    </script>
     <link rel="icon" href="/icon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />

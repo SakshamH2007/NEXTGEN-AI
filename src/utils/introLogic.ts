@@ -1,54 +1,106 @@
-export const BRAND_INTRO_VIDEO_SRC = '/assets/aistudio/nextgen-brand-intro.mp4';
+export const ORIGINAL_LOGO_SRC = '/assets/aistudio/NEXTGEN-original-logo_2__3103891d.png';
 
-export const ENERGY_ORB_VIDEO_SRC = '/assets/aistudio/nextgen-energy-orb.mp4';
+export const SPLASH_SESSION_STORAGE_KEY = 'nextgen_splash_seen_session_v1';
 
-/**
- * Duration of the complete cropped brand intro animation (7.033s)
- * plus a safe ceiling so slow networks or blocked autoplay never stall startup.
- */
-export const INTRO_VIDEO_DURATION_MS = 7033;
-export const INTRO_SAFETY_TIMEOUT_MS = 14000;
+export const SPLASH_TOTAL_DURATION_MS = 2500;
+export const SPLASH_FADE_START_MS = 2000;
+export const SPLASH_FADE_DURATION_MS = 500;
+export const SPLASH_REDUCED_HOLD_MS = 800;
+export const SPLASH_REDUCED_FADE_MS = 250;
 
-/**
- * Clean 16:9 crop applied to NEXTGEN-AI-Awakening-Intelligence_6ed50bc1.mp4 (1280x720)
- * to remove the bottom-right corner watermark (x: 1132..1260, y: 667..701)
- * while preserving the full centered orb, logo reveal, glow, and NEXTGEN AI text.
- */
-export const INTRO_VIDEO_CROP = {
-  width: 1152,
-  height: 648,
-  x: 64,
-  y: 8,
-  aspectRatio: '16:9',
-};
+export interface SplashSparkSpec {
+  id: string;
+  dx: number;
+  dy: number;
+  size: number;
+  delayMs: number;
+  durationMs: number;
+  color: string;
+}
 
 /**
- * Isolated segment extracted from NEXTGEN-AI-Awakening-Intelligence_6ed50bc1.mp4:
- * 1.15s to 1.83s (frames 35..55), centered 600x600 crop around (640, 360) scaled to 320x320,
- * ping-pong concatenated (forward + reverse) into a 1.33s zero-jump loop free of logo/text/watermark.
+ * 8 outward sparks drifting from center between 0.3s and 1.0s.
  */
-export const ORB_VIDEO_SEGMENT = {
-  startSec: 1.15,
-  endSec: 1.83,
-  cropSize: 600,
-  outputSize: 320,
-  loopMode: 'ping-pong' as const,
-};
+export const SPLASH_SPARKS: SplashSparkSpec[] = [
+  { id: 'spark-ne', dx: 74, dy: -66, size: 4, delayMs: 300, durationMs: 680, color: '#22d3ee' },
+  { id: 'spark-e', dx: 102, dy: -14, size: 3, delayMs: 320, durationMs: 660, color: '#60a5fa' },
+  { id: 'spark-se', dx: 82, dy: 64, size: 4, delayMs: 310, durationMs: 690, color: '#a855f7' },
+  { id: 'spark-s', dx: 14, dy: 96, size: 3, delayMs: 340, durationMs: 650, color: '#38bdf8' },
+  { id: 'spark-sw', dx: -76, dy: 68, size: 4, delayMs: 305, durationMs: 685, color: '#22d3ee' },
+  { id: 'spark-w', dx: -100, dy: 10, size: 3, delayMs: 330, durationMs: 660, color: '#818cf8' },
+  { id: 'spark-nw', dx: -78, dy: -64, size: 4, delayMs: 315, durationMs: 675, color: '#c084fc' },
+  { id: 'spark-n', dx: -12, dy: -94, size: 3, delayMs: 350, durationMs: 650, color: '#38bdf8' },
+];
+
+export interface SplashTiming {
+  holdBeforeFadeMs: number;
+  fadeOutMs: number;
+  totalMs: number;
+}
+
+export function getSplashTiming(reducedMotion: boolean): SplashTiming {
+  if (reducedMotion) {
+    return {
+      holdBeforeFadeMs: SPLASH_REDUCED_HOLD_MS,
+      fadeOutMs: SPLASH_REDUCED_FADE_MS,
+      totalMs: SPLASH_REDUCED_HOLD_MS + SPLASH_REDUCED_FADE_MS,
+    };
+  }
+  return {
+    holdBeforeFadeMs: SPLASH_FADE_START_MS,
+    fadeOutMs: SPLASH_FADE_DURATION_MS,
+    totalMs: SPLASH_TOTAL_DURATION_MS,
+  };
+}
+
+export function hasSeenBrandIntroInSession(
+  storage?: Pick<Storage, 'getItem'> | null
+): boolean {
+  const target =
+    storage !== undefined
+      ? storage
+      : typeof window !== 'undefined'
+        ? window.sessionStorage
+        : null;
+  if (!target) return false;
+  try {
+    return target.getItem(SPLASH_SESSION_STORAGE_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+export function markBrandIntroSeenInSession(
+  storage?: Pick<Storage, 'setItem'> | null
+): void {
+  const target =
+    storage !== undefined
+      ? storage
+      : typeof window !== 'undefined'
+        ? window.sessionStorage
+        : null;
+  if (!target) return;
+  try {
+    target.setItem(SPLASH_SESSION_STORAGE_KEY, '1');
+  } catch {
+    // Ignore private-mode storage restrictions
+  }
+}
 
 export interface IntroGateInput {
   autostartParam?: string | null;
-  reducedMotion?: boolean;
+  seenInSession?: boolean;
   forceReplay?: boolean;
 }
 
 /**
- * Plays the full brand intro on every fresh application launch/open,
- * while skipping automatically only for headless ?autostart=1 or prefers-reduced-motion.
- * In-app navigation and conversation switching do not remount App and never replay it.
+ * Plays the code-built splash once per browser session on launch,
+ * while skipping automatically for ?autostart=1 automation or repeat visits
+ * within the same session (unless explicitly replayed).
  */
 export function shouldPlayBrandIntro(input: IntroGateInput): boolean {
   if (input.forceReplay) return true;
   if (input.autostartParam === '1') return false;
-  if (input.reducedMotion) return false;
+  if (input.seenInSession) return false;
   return true;
 }

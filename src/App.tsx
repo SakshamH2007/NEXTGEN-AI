@@ -6,7 +6,11 @@ import { ErrorBoundary } from './components/common/ErrorBoundary.tsx';
 import { OpenRouterConnectModal } from './components/common/OpenRouterConnectModal.tsx';
 import { OfflineIndicator } from './components/common/PWAWidgets.tsx';
 import { ModelPickerModal } from './components/chat/ModelPickerModal.tsx';
-import { shouldPlayBrandIntro } from './utils/introLogic.ts';
+import {
+  hasSeenBrandIntroInSession,
+  markBrandIntroSeenInSession,
+  shouldPlayBrandIntro,
+} from './utils/introLogic.ts';
 import { GUEST_LOCKED_LABEL, isGuestSectionLocked } from './utils/guestMode.ts';
 import { SignInGate } from './components/auth/SignInGate.tsx';
 import { AppShell } from './components/layout/AppShell.tsx';
@@ -25,6 +29,7 @@ import { HowToUsePage } from './pages/HowToUsePage.tsx';
 import { MapsPage } from './pages/MapsPage.tsx';
 import { ModelArenaPage } from './pages/ModelArenaPage.tsx';
 import { ModelsPage } from './pages/ModelsPage.tsx';
+import { ProfilePage } from './pages/ProfilePage.tsx';
 import { SettingsPage } from './pages/SettingsPage.tsx';
 import { StudioPage } from './pages/StudioPage.tsx';
 import { StudyDecksPage } from './pages/StudyDecksPage.tsx';
@@ -202,6 +207,7 @@ function WorkspaceRouter({
               {section === 'history' && <HistoryPage />}
               {section === 'documents' && <DocumentsPage />}
               {section === 'settings' && <SettingsPage />}
+              {section === 'profile' && <ProfilePage />}
               {section === 'analytics' && <AnalyticsPage />}
               {section === 'tic-tac-toe' && <TicTacToePage />}
               {section === 'how-to-use' && <HowToUsePage />}
@@ -233,8 +239,8 @@ function AuthScopedWorkspace({
   introOpen: boolean;
   onFinishIntro: () => void;
 }) {
-  const { user, gateUser, isSignedIn } = useAuth();
-  const scopeKey = isSignedIn ? user?.uid || gateUser?.email || 'signed' : 'guest';
+  const { user, isSignedIn } = useAuth();
+  const scopeKey = isSignedIn && user?.uid ? user.uid : 'guest';
 
   return (
     <AppProvider key={scopeKey}>
@@ -247,13 +253,14 @@ export default function App() {
   const [introOpen, setIntroOpen] = useState<boolean>(() => {
     if (typeof window === 'undefined') return false;
     const params = new URLSearchParams(window.location.search);
-    const reducedMotion = Boolean(
-      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
-    );
-    return shouldPlayBrandIntro({
+    const shouldShow = shouldPlayBrandIntro({
       autostartParam: params.get('autostart'),
-      reducedMotion,
+      seenInSession: hasSeenBrandIntroInSession(),
     });
+    if (shouldShow) {
+      markBrandIntroSeenInSession();
+    }
+    return shouldShow;
   });
 
   useEffect(() => {

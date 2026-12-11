@@ -215,8 +215,12 @@ export class GeminiProvider implements AIProviderAdapter {
 
   async validateKey(apiKey: string): Promise<{ valid: boolean; message: string }> {
     const ai = createGeminiClient(apiKey);
+    const listController = new AbortController();
+    const listTimer = setTimeout(() => listController.abort(), 10_000);
     try {
-      const pager = await ai.models.list({ config: { pageSize: 10 } });
+      const pager = await ai.models.list({
+        config: { pageSize: 10, abortSignal: listController.signal },
+      });
       for await (const item of pager) {
         if (item.name) {
           return {
@@ -230,16 +234,20 @@ export class GeminiProvider implements AIProviderAdapter {
       if (listMsg.includes('api_key_invalid') || listMsg.includes('api key not valid') || listMsg.includes('401')) {
         return { valid: false, message: mapGeminiError(listErr).message };
       }
+    } finally {
+      clearTimeout(listTimer);
     }
 
     const candidates = ['gemini-4-hydrogen', 'gemini-3.1-flash-lite', 'gemini-2.5-flash'];
     let lastError: unknown = null;
     for (const modelId of candidates) {
+      const probeController = new AbortController();
+      const probeTimer = setTimeout(() => probeController.abort(), 10_000);
       try {
         await ai.models.generateContent({
           model: modelId,
           contents: 'Reply with OK.',
-          config: { maxOutputTokens: 8 },
+          config: { maxOutputTokens: 8, abortSignal: probeController.signal },
         });
         return {
           valid: true,
@@ -251,6 +259,8 @@ export class GeminiProvider implements AIProviderAdapter {
         if (msg.includes('api_key_invalid') || msg.includes('api key not valid') || msg.includes('401')) {
           return { valid: false, message: mapGeminiError(err).message };
         }
+      } finally {
+        clearTimeout(probeTimer);
       }
     }
 
@@ -438,9 +448,13 @@ export class GeminiProvider implements AIProviderAdapter {
     ) {
       catalogModels = geminiModelsCache.models;
     } else {
+      const listController = new AbortController();
+      const listTimer = setTimeout(() => listController.abort(), 12_000);
       try {
         const ai = createGeminiClient(trimmedKey);
-        const pager = await ai.models.list({ config: { pageSize: 100 } });
+        const pager = await ai.models.list({
+          config: { pageSize: 100, abortSignal: listController.signal },
+        });
         const curatedIds = new Set(baseCurated.map((m) => m.id));
         const discovered: AIModel[] = [];
 
@@ -494,47 +508,14 @@ export class GeminiProvider implements AIProviderAdapter {
         geminiModelsCache = { keyHash: keySig, fetchedAt: now, models: catalogModels };
       } catch {
         catalogModels = baseCurated;
+      } finally {
+        clearTimeout(listTimer);
       }
     }
 
-    // Never auto-probe paid models during passive catalog listing!
-    const ai = createGeminiClient(trimmedKey);
-    const curatedToCheck = catalogModels.filter(
-      (m) =>
-        !m.requiresPaidTier &&
-        CURATED_GEMINI_MODELS.some((c) => c.id === m.id) &&
-        !verificationCache.has(`${keySig}:${m.id}`)
-    );
-    const ephemeralResults = new Map<string, CachedModelVerification>();
-    if (curatedToCheck.length > 0) {
-      for (let i = 0; i < curatedToCheck.length; i += 2) {
-        const batch = curatedToCheck.slice(i, i + 2);
-        const batchResults = await Promise.all(
-          batch.map(async (m) => [m.id, await this.probeSingleModel(ai, keySig, m)] as const)
-        );
-        for (const [id, res] of batchResults) {
-          ephemeralResults.set(id, res);
-        }
-      }
-    }
-
-    return catalogModels.map((m) => {
-      const applied = applyVerificationToModel(m, keySig);
-      if (!applied.verifiedAt) {
-        const eph = ephemeralResults.get(m.id);
-        if (eph) {
-          return {
-            ...applied,
-            availability: eph.availability,
-            verificationStatus: eph.verificationStatus,
-            verificationNote: eph.verificationNote,
-            verifiedAt: new Date(eph.checkedAt).toISOString(),
-            pricingLabel: eph.pricingLabel ?? applied.pricingLabel,
-          };
-        }
-      }
-      return applied;
-    });
+    // Read-only listing must NEVER trigger unauthenticated generateContent probes.
+    // Cached results from explicit /api/models/verify calls are still reflected here.
+    return catalogModels.map((m) => applyVerificationToModel(m, keySig));
   }
 
   async verifyModels(

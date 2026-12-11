@@ -411,11 +411,21 @@
 @keyframes ng-emblem-enter {
   from {
     opacity: 0;
-    transform: translate3d(0, 6px, 0) scale3d(0.96, 0.96, 1);
+    transform: translate3d(0, 10px, 0) scale3d(0.92, 0.92, 1);
   }
   to {
     opacity: 1;
     transform: translate3d(0, 0, 0) scale3d(1, 1, 1);
+  }
+}
+
+@keyframes ng-emblem-float {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(0, -4px, 0);
   }
 }
 
@@ -484,11 +494,11 @@
 @keyframes ng-msg-enter-assistant {
   from {
     opacity: 0;
-    transform: translate3d(0, 8px, 0);
+    transform: translate3d(0, 10px, 0) scale3d(0.992, 0.992, 1);
   }
   to {
     opacity: 1;
-    transform: translate3d(0, 0, 0);
+    transform: translate3d(0, 0, 0) scale3d(1, 1, 1);
   }
 }
 
@@ -615,8 +625,14 @@
 }
 
 .ng-emblem-enter {
-  animation: ng-emblem-enter 420ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: ng-emblem-enter 440ms cubic-bezier(0.22, 1, 0.36, 1) both;
   will-change: transform, opacity;
+}
+
+.ng-emblem-float {
+  animation: ng-emblem-float 6.4s ease-in-out infinite;
+  will-change: transform;
+  backface-visibility: hidden;
 }
 
 .ng-stream-bar {
@@ -685,21 +701,21 @@
 }
 
 .ng-msg-enter-user {
-  animation: ng-msg-enter-user 200ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: ng-msg-enter-user 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
   will-change: transform, opacity;
 }
 
 .ng-msg-enter-assistant {
-  animation: ng-msg-enter-assistant 200ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: ng-msg-enter-assistant 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
   will-change: transform, opacity;
 }
 
 .ng-thread-enter {
-  animation: ng-thread-enter 200ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: ng-thread-enter 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .ng-stream-reveal {
-  animation: ng-stream-reveal 200ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: ng-stream-reveal 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .ng-popover-enter {
@@ -779,6 +795,216 @@
   will-change: transform, opacity;
 }
 
+@keyframes ng-border-shimmer {
+  0%,
+  100% {
+    opacity: 0.45;
+  }
+  50% {
+    opacity: 0.85;
+  }
+}
+
+.ng-gate-animated-border {
+  animation: ng-border-shimmer 4s ease-in-out infinite;
+}
+
+@keyframes ng-tour-fade {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 6px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes ng-tour-float {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(0, -3px, 0);
+  }
+}
+
+.ng-tour-fade {
+  animation: ng-tour-fade 240ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.ng-tour-float {
+  animation: ng-tour-float 3s ease-in-out infinite;
+}
+
+.ng-orbit-cw-gentle {
+  animation: ng-orbit-spin 11s linear infinite;
+  will-change: transform;
+  backface-visibility: hidden;
+}
+
+@keyframes ng-chat-halo-pulse {
+  0%,
+  100% {
+    opacity: 0.65;
+    transform: translate3d(0, 0, 0) scale3d(0.94, 0.94, 1);
+  }
+  50% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale3d(1.08, 1.08, 1);
+  }
+}
+
+.ng-chat-halo {
+  animation: ng-chat-halo-pulse 5.6s ease-in-out infinite;
+  will-change: transform, opacity;
+  backface-visibility: hidden;
+}
+
+@keyframes ng-hero-enter {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 12px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.ng-hero-enter {
+  animation: ng-hero-enter 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  will-change: transform, opacity;
+}
+
+@keyframes ng-stage-enter {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.ng-stage-enter {
+  animation: ng-stage-enter 280ms cubic-bezier(0.22, 1, 0.36, 1) 70ms both;
+  will-change: transform, opacity;
+}
+
+@keyframes ng-card-enter {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0) scale3d(0.975, 0.975, 1);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale3d(1, 1, 1);
+  }
+}
+
+.ng-card-enter {
+  animation: ng-card-enter 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  will-change: transform, opacity;
+}
+
+/* ============================================================
+   CODE-BUILT LAUNCH SPLASH SEQUENCE (transform + opacity only)
+   ============================================================ */
+
+@keyframes ng-splash-glow-bloom {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 0, 0) scale3d(0.32, 0.32, 1);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale3d(1, 1, 1);
+  }
+}
+
+@keyframes ng-splash-spark-drift {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 0, 0) scale3d(0.35, 0.35, 1);
+  }
+  24% {
+    opacity: 0.95;
+    transform: translate3d(calc(var(--sx) * 0.28), calc(var(--sy) * 0.28), 0) scale3d(1, 1, 1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(var(--sx), var(--sy), 0) scale3d(0.2, 0.2, 1);
+  }
+}
+
+@keyframes ng-splash-halo-reveal {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 0, 0) scale3d(0.8, 0.8, 1);
+  }
+  100% {
+    opacity: 0.95;
+    transform: translate3d(0, 0, 0) scale3d(1, 1, 1);
+  }
+}
+
+@keyframes ng-splash-logo-reveal {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 0, 0) scale3d(0.85, 0.85, 1);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale3d(1, 1, 1);
+  }
+}
+
+@keyframes ng-splash-wordmark-reveal {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 6px, 0) scale3d(1.06, 1, 1);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale3d(1, 1, 1);
+  }
+}
+
+.ng-splash-glow {
+  animation: ng-splash-glow-bloom 500ms cubic-bezier(0.16, 1, 0.3, 1) 0ms both;
+  will-change: transform, opacity;
+  backface-visibility: hidden;
+}
+
+.ng-splash-spark {
+  animation-name: ng-splash-spark-drift;
+  animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  animation-fill-mode: both;
+  will-change: transform, opacity;
+  backface-visibility: hidden;
+}
+
+.ng-splash-halo {
+  animation: ng-splash-halo-reveal 600ms cubic-bezier(0.16, 1, 0.3, 1) 600ms both;
+  will-change: transform, opacity;
+  backface-visibility: hidden;
+}
+
+.ng-splash-logo {
+  animation: ng-splash-logo-reveal 600ms cubic-bezier(0.16, 1, 0.3, 1) 600ms both;
+  will-change: transform, opacity;
+  backface-visibility: hidden;
+}
+
+.ng-splash-wordmark {
+  animation: ng-splash-wordmark-reveal 800ms cubic-bezier(0.16, 1, 0.3, 1) 1200ms both;
+  will-change: transform, opacity;
+  backface-visibility: hidden;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .ng-app-bg::before,
   .ng-orb-idle,
@@ -792,6 +1018,7 @@
   .ng-plasma-layer-b,
   .ng-plasma-layer-b-gentle,
   .ng-emblem-enter,
+  .ng-emblem-float,
   .ng-stream-bar,
   .ng-thinking-dot,
   .ng-stream-cursor,
@@ -808,6 +1035,19 @@
   .ng-orbit-cw-fast,
   .ng-energy-glow,
   .ng-particle-spark,
+  .ng-gate-animated-border,
+  .ng-tour-fade,
+  .ng-tour-float,
+  .ng-orbit-cw-gentle,
+  .ng-chat-halo,
+  .ng-hero-enter,
+  .ng-stage-enter,
+  .ng-card-enter,
+  .ng-splash-glow,
+  .ng-splash-spark,
+  .ng-splash-halo,
+  .ng-splash-logo,
+  .ng-splash-wordmark,
   .animate-pulse {
     animation: none !important;
     will-change: auto !important;
@@ -816,10 +1056,69 @@
   .ng-card,
   .ng-press,
   .ng-composer-shell,
-  .ng-accordion {
+  .ng-accordion,
+  .ng-sidebar-aside {
     transition: none !important;
     transform: none !important;
   }
+}
+
+:root[data-reduce-motion="true"] .ng-app-bg::before,
+:root[data-reduce-motion="true"] .ng-orb-idle,
+:root[data-reduce-motion="true"] .ng-orb-preparing,
+:root[data-reduce-motion="true"] .ng-orb-thinking,
+:root[data-reduce-motion="true"] .ng-orb-streaming,
+:root[data-reduce-motion="true"] .ng-orb-ring-pulse,
+:root[data-reduce-motion="true"] .ng-orb-core-pulse,
+:root[data-reduce-motion="true"] .ng-plasma-layer-a,
+:root[data-reduce-motion="true"] .ng-plasma-layer-a-gentle,
+:root[data-reduce-motion="true"] .ng-plasma-layer-b,
+:root[data-reduce-motion="true"] .ng-plasma-layer-b-gentle,
+:root[data-reduce-motion="true"] .ng-emblem-enter,
+:root[data-reduce-motion="true"] .ng-emblem-float,
+:root[data-reduce-motion="true"] .ng-stream-bar,
+:root[data-reduce-motion="true"] .ng-thinking-dot,
+:root[data-reduce-motion="true"] .ng-stream-cursor,
+:root[data-reduce-motion="true"] .ng-stop-ring,
+:root[data-reduce-motion="true"] .ng-msg-enter-user,
+:root[data-reduce-motion="true"] .ng-msg-enter-assistant,
+:root[data-reduce-motion="true"] .ng-thread-enter,
+:root[data-reduce-motion="true"] .ng-stream-reveal,
+:root[data-reduce-motion="true"] .ng-popover-enter,
+:root[data-reduce-motion="true"] .ng-chip-enter,
+:root[data-reduce-motion="true"] .ng-activity-dot,
+:root[data-reduce-motion="true"] .ng-orbit-cw,
+:root[data-reduce-motion="true"] .ng-orbit-ccw,
+:root[data-reduce-motion="true"] .ng-orbit-cw-fast,
+:root[data-reduce-motion="true"] .ng-energy-glow,
+:root[data-reduce-motion="true"] .ng-particle-spark,
+:root[data-reduce-motion="true"] .ng-gate-animated-border,
+:root[data-reduce-motion="true"] .ng-tour-fade,
+:root[data-reduce-motion="true"] .ng-tour-float,
+:root[data-reduce-motion="true"] .ng-orbit-cw-gentle,
+:root[data-reduce-motion="true"] .ng-chat-halo,
+:root[data-reduce-motion="true"] .ng-hero-enter,
+:root[data-reduce-motion="true"] .ng-stage-enter,
+:root[data-reduce-motion="true"] .ng-card-enter,
+:root[data-reduce-motion="true"] .ng-splash-glow,
+:root[data-reduce-motion="true"] .ng-splash-spark,
+:root[data-reduce-motion="true"] .ng-splash-halo,
+:root[data-reduce-motion="true"] .ng-splash-logo,
+:root[data-reduce-motion="true"] .ng-splash-wordmark,
+:root[data-reduce-motion="true"] .animate-pulse,
+:root[data-reduce-motion="true"] .animate-spin {
+  animation: none !important;
+  will-change: auto !important;
+}
+
+:root[data-reduce-motion="true"] .ng-app-bg,
+:root[data-reduce-motion="true"] .ng-card,
+:root[data-reduce-motion="true"] .ng-press,
+:root[data-reduce-motion="true"] .ng-composer-shell,
+:root[data-reduce-motion="true"] .ng-accordion,
+:root[data-reduce-motion="true"] .ng-sidebar-aside {
+  transition: none !important;
+  transform: none !important;
 }
 
 /* Safe markdown prose styling inside chat messages (65-75ch readable width) */

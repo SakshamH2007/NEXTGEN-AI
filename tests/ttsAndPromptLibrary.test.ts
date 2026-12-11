@@ -41,11 +41,11 @@ test('clampTtsVolume constrains volume within 0 to 1 with safe fallback', () => 
 
 test('extractTemplateVariables extracts deduplicated variables in order and detects multiline fields', () => {
   const tpl =
-    'Review {{language}} code for {{focus}}:\n```{{language}}\n{{code}}\n```';
+    'Summarize {{topic}} for {{focus}}:\n\n{{notes}}';
   const vars = extractTemplateVariables(tpl);
   assert.deepEqual(
     vars.map((v) => v.key),
-    ['language', 'focus', 'code']
+    ['topic', 'focus', 'notes']
   );
   assert.equal(vars[0].multiline, false);
   assert.equal(vars[2].multiline, true);
@@ -61,15 +61,15 @@ test('interpolatePromptTemplate inserts user variables and preserves clean fallb
 });
 
 test('filterPromptLibrary filters by category and search query accurately', () => {
-  const codingOnly = filterPromptLibrary(PROMPT_LIBRARY_TEMPLATES, {
-    category: 'Coding',
+  const everydayOnly = filterPromptLibrary(PROMPT_LIBRARY_TEMPLATES, {
+    category: 'Everyday',
   });
-  assert.ok(codingOnly.length >= 3);
-  assert.ok(codingOnly.every((item) => item.category === 'Coding'));
+  assert.ok(everydayOnly.length >= 3);
+  assert.ok(everydayOnly.every((item) => item.category === 'Everyday'));
 
-  const securitySearch = filterPromptLibrary(PROMPT_LIBRARY_TEMPLATES, {
+  const weekendSearch = filterPromptLibrary(PROMPT_LIBRARY_TEMPLATES, {
     category: 'All',
-    query: 'security',
+    query: 'weekend',
   });
-  assert.ok(securitySearch.some((item) => item.id === 'code-review-security'));
+  assert.ok(weekendSearch.some((item) => item.id === 'everyday-weekend-trip'));
 });

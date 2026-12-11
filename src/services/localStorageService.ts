@@ -16,10 +16,18 @@ import {
   type StudyDeck,
   type ThemeId,
 } from '../shared/chatTypes.ts';
+import {
+  DEFAULT_DISPLAY_PREFERENCES,
+  DISPLAY_PREFS_STORAGE_KEY,
+  normalizeDisplayPreferences,
+  SIDEBAR_COLLAPSED_STORAGE_KEY,
+  THEME_STORAGE_KEY,
+  type DisplayPreferences,
+} from '../utils/displayPreferences.ts';
 import { isGuestSessionActive } from '../utils/guestMode.ts';
 import { STARTER_PERSONAS, STARTER_PROMPT_SNIPPETS } from '../utils/workspaceExpansionLogic.ts';
 
-const THEME_KEY = 'nextgen_theme_v1';
+const THEME_KEY = THEME_STORAGE_KEY;
 const PREFS_KEY = 'nextgen_prefs_v1';
 const GUEST_CONVS_KEY = 'nextgen_guest_conversations_v1';
 const GUEST_MSGS_KEY = 'nextgen_guest_messages_v1';
@@ -30,7 +38,7 @@ const MEMORIES_KEY = 'nextgen_memories_v1';
 const PROJECTS_KEY = 'nextgen_projects_v1';
 const CANVAS_DOCS_KEY = 'nextgen_canvas_docs_v1';
 const RECENT_SEARCHES_KEY = 'nextgen_recent_searches_v1';
-const SIDEBAR_COLLAPSED_KEY = 'nextgen_sidebar_collapsed_v1';
+const SIDEBAR_COLLAPSED_KEY = SIDEBAR_COLLAPSED_STORAGE_KEY;
 const PAID_CONSENT_KEY = 'nextgen_paid_model_consent_v1';
 const ACTIVE_CONV_ID_KEY = 'nextgen_active_conv_id_v1';
 const PERSONAS_KEY = 'nextgen_personas_v1';
@@ -178,6 +186,35 @@ export function clearGuestHistoryStorage(): void {
   try {
     window.localStorage.removeItem(GUEST_CONVS_KEY);
     window.localStorage.removeItem(GUEST_MSGS_KEY);
+  } catch {
+    // ignore
+  }
+}
+
+export function loadDisplayPreferences(): DisplayPreferences {
+  const raw = safeReadJson<unknown>(DISPLAY_PREFS_STORAGE_KEY, DEFAULT_DISPLAY_PREFERENCES);
+  return normalizeDisplayPreferences(raw);
+}
+
+export function saveDisplayPreferences(prefs: DisplayPreferences): void {
+  safeWriteJson(DISPLAY_PREFS_STORAGE_KEY, normalizeDisplayPreferences(prefs));
+}
+
+export function clearLocalDisplayPreferences(): void {
+  try {
+    window.localStorage.removeItem(THEME_KEY);
+    window.localStorage.removeItem(SIDEBAR_COLLAPSED_KEY);
+    window.localStorage.removeItem(DISPLAY_PREFS_STORAGE_KEY);
+  } catch {
+    // ignore
+  }
+}
+
+export function deleteDeviceChatsStorage(): void {
+  try {
+    window.localStorage.removeItem(GUEST_CONVS_KEY);
+    window.localStorage.removeItem(GUEST_MSGS_KEY);
+    window.localStorage.removeItem(ACTIVE_CONV_ID_KEY);
   } catch {
     // ignore
   }

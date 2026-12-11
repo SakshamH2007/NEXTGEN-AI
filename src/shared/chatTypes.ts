@@ -31,6 +31,7 @@ export type AppSection =
   | 'arena-3d'
   | 'how-to-use'
   | 'settings'
+  | 'profile'
   | 'analytics'
   | 'tic-tac-toe';
 

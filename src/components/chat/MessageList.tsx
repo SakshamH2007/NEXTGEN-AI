@@ -215,6 +215,7 @@ interface MessageBubbleProps {
   isGuest: boolean;
   onOpenSignIn: () => void;
   searchQuery?: string;
+  showActionsByDefault: boolean;
 }
 
 const MessageBubble = memo(function MessageBubble({
@@ -250,6 +251,7 @@ const MessageBubble = memo(function MessageBubble({
   isGuest,
   onOpenSignIn,
   searchQuery,
+  showActionsByDefault,
 }: MessageBubbleProps) {
   const isUser = msg.role === 'user';
   const [moreOpen, setMoreOpen] = useState(false);
@@ -290,7 +292,7 @@ const MessageBubble = memo(function MessageBubble({
   return (
     <article
       data-message-id={msg.id}
-      className={`flex gap-2.5 sm:gap-3.5 scroll-mt-16 ${isUser ? 'justify-end' : 'justify-start'} ${enterClass}`}
+      className={`group/msg flex gap-2.5 sm:gap-3.5 scroll-mt-16 ${isUser ? 'justify-end' : 'justify-start'} ${enterClass}`}
     >
       {!isUser && (
         <div className="flex w-7 h-7 sm:w-8 sm:h-8 rounded-xl bg-[var(--ng-surface-2)] border border-[var(--ng-border)] items-center justify-center shrink-0 mt-0.5">
@@ -610,7 +612,14 @@ const MessageBubble = memo(function MessageBubble({
 
         {/* Message Actions */}
         {!isCurrentlyStreaming && !isEditing && (
-          <div className="flex items-center justify-between gap-1 mt-2.5 pt-2 border-t border-[var(--ng-border)]/50">
+          <div
+            data-testid={`msg-actions-bar-${msg.id}`}
+            className={`flex items-center justify-between gap-1 mt-2.5 pt-2 border-t border-[var(--ng-border)]/50 transition-opacity duration-150 ${
+              showActionsByDefault || isTtsActive || moreOpen
+                ? 'opacity-100'
+                : 'opacity-100 sm:opacity-0 sm:group-hover/msg:opacity-100 sm:group-focus-within/msg:opacity-100'
+            }`}
+          >
             {isUser ? (
               <div className="flex items-center gap-1">
                 <button
@@ -904,6 +913,7 @@ export const MessageList = memo(function MessageList({
     activeConversationId,
     isStreaming,
     streamingMessageId,
+    displayPrefs,
     regenerateAssistantMessage,
     continueAssistantMessage,
     editAndResendMessage,
@@ -1197,6 +1207,7 @@ export const MessageList = memo(function MessageList({
                 isGuest={isGuest}
                 onOpenSignIn={openSignInModal}
                 searchQuery={searchQuery}
+                showActionsByDefault={displayPrefs.showMessageActionsByDefault}
               />
             );
           })}

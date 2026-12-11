@@ -672,7 +672,7 @@ export function ModelArenaPage() {
                 handleCompare(e);
               }
             }}
-            placeholder="Ask both models to write code, solve a reasoning puzzle, or draft copy..."
+            placeholder="Ask both models to plan a trip, compare ideas, or draft a message..."
             aria-label="Arena comparison prompt"
             className="flex-1 rounded-xl border border-[var(--ng-border)] bg-[var(--ng-bg-elevated)] px-3.5 py-2.5 text-sm text-[var(--ng-text)] placeholder:text-[var(--ng-text-soft)] focus:outline-none focus:border-[var(--ng-border-strong)] resize-none"
           />

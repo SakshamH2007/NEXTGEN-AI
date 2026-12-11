@@ -266,7 +266,7 @@ export const PromptLibraryModal = memo(function PromptLibraryModal({
                     setNewTemplateName(e.target.value);
                     setSaveError(null);
                   }}
-                  placeholder="Template Name (e.g. Code Review Checklist, Weekly Summary)"
+                  placeholder="Template Name (e.g. Weekend Trip Plan, Weekly Summary)"
                   data-testid="template-name-input"
                   className="w-full min-h-[40px] px-3 rounded-xl border border-[var(--ng-border)] bg-[var(--ng-bg)] text-xs sm:text-sm text-[var(--ng-text)] placeholder:text-[var(--ng-text-soft)] focus:outline-none focus:border-[var(--ng-border-strong)]"
                 />

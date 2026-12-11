@@ -60,9 +60,9 @@ test('slash prompt parser, slug sanitizer, snippet filter, and template substitu
     updatedAt: now,
   }));
 
-  const filtered = filterPromptSnippets(snippets, 'audit');
+  const filtered = filterPromptSnippets(snippets, 'weekend');
   assert.equal(filtered.length, 1);
-  assert.equal(filtered[0].slug, 'review');
+  assert.equal(filtered[0].slug, 'trip');
 
   assert.equal(
     applySnippetTemplate('Review:\n{{selection}}\nEnd.', 'const x = 1;'),
@@ -236,7 +236,7 @@ test('message pinning summary and conversation history forking maintain clean li
     temporaryMode: false,
     messageCount: forked.messages.length,
   });
-  assert.equal(trail.segments.some((s) => s.kind === 'persona' && s.label === 'Code Architect'), true);
+  assert.equal(trail.segments.some((s) => s.kind === 'persona' && s.label === 'Clear Organizer'), true);
 
   // Offline capability entries for new routes
   assert.equal(getOfflineCapabilityInfo('study-decks').offlineCapable, true);

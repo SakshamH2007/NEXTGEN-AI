@@ -20,6 +20,7 @@ interface ConnectivityContextValue {
   status: ConnectivityStatus;
   isOffline: boolean;
   isChecking: boolean;
+  hasCheckedOnce: boolean;
   justRestored: boolean;
   lastErrorReason: string | null;
   lastCheckedAt: string | null;
@@ -36,20 +37,26 @@ export function ConnectivityProvider({ children }: { children: React.ReactNode }
   const [browserOnline, setBrowserOnline] = useState<boolean>(initialOnline);
   const [backendReachable, setBackendReachable] = useState<boolean>(initialOnline);
   const [status, setStatus] = useState<ConnectivityStatus>(initialOnline ? 'online' : 'offline');
-  const [isChecking, setIsChecking] = useState<boolean>(false);
+  const [isChecking, setIsChecking] = useState<boolean>(initialOnline);
+  const [hasCheckedOnce, setHasCheckedOnce] = useState<boolean>(!initialOnline);
   const [justRestored, setJustRestored] = useState<boolean>(false);
-  const [lastErrorReason, setLastErrorReason] = useState<string | null>(null);
+  const [lastErrorReason, setLastErrorReason] = useState<string | null>(
+    initialOnline ? null : 'Your device is offline.'
+  );
   const [lastCheckedAt, setLastCheckedAt] = useState<string | null>(null);
 
   const wasOfflineRef = useRef<boolean>(!initialOnline);
   const restoredTimerRef = useRef<number | null>(null);
   const probingRef = useRef<boolean>(false);
+  const backendReachableRef = useRef<boolean>(initialOnline);
 
   const applyProbeResult = useCallback((result: HealthProbeResult, navOnline: boolean) => {
     setBrowserOnline(navOnline);
+    setHasCheckedOnce(true);
     setLastCheckedAt(new Date().toISOString());
 
     if (result.reachable) {
+      backendReachableRef.current = true;
       setBackendReachable(true);
       setStatus('online');
       setLastErrorReason(null);
@@ -69,6 +76,7 @@ export function ConnectivityProvider({ children }: { children: React.ReactNode }
     }
 
     wasOfflineRef.current = true;
+    backendReachableRef.current = false;
     setJustRestored(false);
     setBackendReachable(false);
     setLastErrorReason(result.reason ?? 'Unable to connect to the internet or backend service.');
@@ -77,7 +85,7 @@ export function ConnectivityProvider({ children }: { children: React.ReactNode }
   }, []);
 
   const retryConnection = useCallback(async (): Promise<boolean> => {
-    if (probingRef.current) return backendReachable;
+    if (probingRef.current) return backendReachableRef.current;
     probingRef.current = true;
     setIsChecking(true);
     try {
@@ -88,7 +96,7 @@ export function ConnectivityProvider({ children }: { children: React.ReactNode }
       probingRef.current = false;
       setIsChecking(false);
     }
-  }, [applyProbeResult, backendReachable]);
+  }, [applyProbeResult]);
 
   const reportRequestFailure = useCallback((err: unknown) => {
     const navOnline = typeof navigator !== 'undefined' ? navigator.onLine : true;
@@ -96,6 +104,8 @@ export function ConnectivityProvider({ children }: { children: React.ReactNode }
     if (!classified.isConnectivityIssue) return;
 
     wasOfflineRef.current = true;
+    backendReachableRef.current = false;
+    setHasCheckedOnce(true);
     setJustRestored(false);
     setBrowserOnline(navOnline);
     setBackendReachable(false);
@@ -121,6 +131,8 @@ export function ConnectivityProvider({ children }: { children: React.ReactNode }
 
     const handleOffline = () => {
       wasOfflineRef.current = true;
+      backendReachableRef.current = false;
+      setHasCheckedOnce(true);
       setJustRestored(false);
       setBrowserOnline(false);
       setBackendReachable(false);
@@ -168,6 +180,7 @@ export function ConnectivityProvider({ children }: { children: React.ReactNode }
         status,
         isOffline,
         isChecking,
+        hasCheckedOnce,
         justRestored,
         lastErrorReason,
         lastCheckedAt,

@@ -3,14 +3,15 @@ import {
   ArrowRight,
   Brain,
   CloudUpload,
-  Code2,
   Columns2,
+  Compass,
   Download,
   Eye,
   FileCode2,
   FileText,
   FolderOpen,
   Languages,
+  Lightbulb,
   Lock,
   LogIn,
   Maximize2,
@@ -36,69 +37,60 @@ import { MessageListSkeleton } from '../components/common/WorkspaceUI.tsx';
 import { useChatMessages, useWorkspace } from '../contexts/AppContext.tsx';
 import { useAuth } from '../contexts/AuthContext.tsx';
 import { GUEST_BANNER_TEXT, GUEST_LOCKED_LABEL } from '../utils/guestMode.ts';
+import { getRealDisplayName, getWelcomeGreeting } from '../utils/profileIdentity.ts';
 import { getPinnedMessagesSummary } from '../utils/workspaceExpansionLogic.ts';
 
 const EMPTY_STATE_CARDS = [
   {
+    id: 'card-trip',
+    category: 'Travel',
+    icon: Compass,
+    title: 'Plan a weekend trip',
+    prompt: 'Plan a weekend trip',
+  },
+  {
     id: 'card-write',
     category: 'Write',
     icon: PenLine,
-    title: 'Draft a clear message or essay',
-    prompt:
-      'Help me write a concise, persuasive message about ',
+    title: 'Write a short thank-you message',
+    prompt: 'Write a short thank-you message',
+  },
+  {
+    id: 'card-explain',
+    category: 'Learn',
+    icon: Lightbulb,
+    title: 'Explain a topic in simple words',
+    prompt: 'Explain a topic in simple words',
   },
   {
     id: 'card-summarize',
     category: 'Summarize',
     icon: FileText,
-    title: 'Distill notes into key takeaways',
-    prompt:
-      'Summarize the key points, decisions, and next steps from the text below:\n\n',
+    title: 'Summarize a long article',
+    prompt: 'Summarize a long article',
   },
   {
     id: 'card-translate',
     category: 'Translate',
     icon: Languages,
-    title: 'Translate with natural tone',
-    prompt:
-      'Translate the following into natural, idiomatic English while preserving the original tone:\n\n',
+    title: 'Translate a sentence into Hindi',
+    prompt: 'Translate a sentence into Hindi',
   },
   {
-    id: 'card-code',
-    category: 'Code',
-    icon: Code2,
-    title: 'Debug or build clean code',
-    prompt:
-      'Review this code for bugs, edge cases, and cleaner structure:\n\n```\n\n```',
+    id: 'card-brainstorm',
+    category: 'Ideas',
+    icon: Sparkles,
+    title: 'Brainstorm gift ideas',
+    prompt: 'Brainstorm gift ideas',
   },
 ] as const;
 
 const ROTATING_TAGLINES = [
   'Ask anything, draft faster, or analyze documents with your active model.',
-  'Thoughtful answers, structured writing, and code assistance in one workspace.',
+  'Thoughtful answers, everyday writing help, and clear explanations in one workspace.',
 ];
 
-function getTimeGreeting(name?: string | null): string {
-  const hour = new Date().getHours();
-  let base = 'Working late tonight?';
-  if (hour >= 5 && hour < 12) base = 'Good morning';
-  else if (hour >= 12 && hour < 17) base = 'Good afternoon';
-  else if (hour >= 17 && hour < 21) base = 'Good evening';
-
-  const clean =
-    name &&
-    !name.includes('@') &&
-    name.toLowerCase() !== 'member' &&
-    !/^\d+$/.test(name)
-      ? name.trim()
-      : null;
-
-  if (clean) {
-    const first = clean.split(/\s+/)[0];
-    return base.endsWith('?') ? `${first}, working late tonight?` : `${base}, ${first}`;
-  }
-  return base;
-}
+// Greeting uses real profile displayName only; falls back to "Welcome" when absent.
 
 const PinnedMessagesPopover = memo(function PinnedMessagesPopover({
   scrollContainerRef,
@@ -328,7 +320,7 @@ const SplitCanvasPane = memo(function SplitCanvasPane() {
                   void updateCanvasDoc(activeDoc.id, { content: e.target.value })
                 }
                 aria-label="Split Canvas content"
-                placeholder="Write Markdown, specs, or ```html prototypes..."
+                placeholder="Write notes, drafts, or outlines here..."
                 className="w-full h-full min-h-[360px] resize-none bg-transparent text-xs sm:text-sm font-mono text-[var(--ng-text)] placeholder:text-[var(--ng-text-soft)] focus:outline-none leading-relaxed"
               />
             ) : (
@@ -390,7 +382,7 @@ export function ChatPage() {
     migrateGuestChatsToAccount,
     addToast,
   } = useWorkspace();
-  const { user, gateUser, isGuest, openSignInModal } = useAuth();
+  const { user, isGuest, openSignInModal } = useAuth();
   const { activeMessages } = useChatMessages();
 
   const [actionsMenuOpen, setActionsMenuOpen] = useState(false);
@@ -424,15 +416,9 @@ export function ChatPage() {
   const effectiveToolId = activeConversation?.toolId ?? activeToolId;
   const activeToolLabel = AI_TOOLS.find((t) => t.id === effectiveToolId)?.shortName;
 
-  const rawDisplayName = user?.displayName || gateUser?.displayName;
-  const displayName =
-    rawDisplayName &&
-    !rawDisplayName.includes('@') &&
-    rawDisplayName.toLowerCase() !== 'member' &&
-    !/^\d+$/.test(rawDisplayName)
-      ? rawDisplayName.trim()
-      : null;
-  const greeting = useMemo(() => getTimeGreeting(displayName), [displayName]);
+  const rawDisplayName = user?.displayName;
+  const displayName = getRealDisplayName(rawDisplayName);
+  const greeting = useMemo(() => getWelcomeGreeting(displayName), [displayName]);
   const tagline = useMemo(
     () => ROTATING_TAGLINES[new Date().getMinutes() % ROTATING_TAGLINES.length],
     []
@@ -859,43 +845,48 @@ export function ChatPage() {
           {loadingMessages ? (
             <MessageListSkeleton label="Loading conversation history..." />
           ) : activeMessageCount === 0 ? (
-            <div className="flex-1 overflow-y-auto ng-scrollbar px-3 sm:px-4 py-4 sm:py-6 flex flex-col items-center ng-thread-enter">
-              <div className="max-w-[720px] w-full space-y-4 sm:space-y-6 my-auto">
+            <div className="flex-1 overflow-y-auto ng-scrollbar px-3 sm:px-6 py-3 sm:py-4 flex flex-col items-center ng-thread-enter">
+              <div className="max-w-[780px] w-full space-y-4 sm:space-y-5 my-auto">
                 {/* Hero Brand Focal Anchor */}
-                <div className="text-center space-y-2 sm:space-y-3">
-                  <div className="relative inline-flex items-center justify-center p-2 rounded-3xl ng-emblem-enter">
+                <div className="text-center space-y-2">
+                  <div
+                    data-testid="chat-empty-logo"
+                    className="relative inline-flex items-center justify-center p-1.5 rounded-3xl ng-emblem-enter"
+                  >
                     <span
                       aria-hidden="true"
-                      className="absolute inset-0 rounded-full pointer-events-none"
+                      className="absolute -inset-2 rounded-full pointer-events-none ng-chat-halo"
                       style={{
                         background:
-                          'radial-gradient(circle, rgba(236, 72, 153, 0.22) 0%, rgba(124, 58, 237, 0.16) 45%, transparent 74%)',
-                        filter: 'blur(10px)',
+                          'radial-gradient(circle, var(--ng-orb-a) 0%, var(--ng-orb-c) 52%, transparent 74%)',
+                        filter: 'blur(14px)',
                       }}
                     />
-                    <NextgenLogo
-                      size={52}
-                      showWordmark={false}
-                      intensity="idle"
-                    />
+                    <div className="ng-emblem-float">
+                      <NextgenLogo
+                        size={54}
+                        showWordmark={false}
+                        intensity="hero"
+                      />
+                    </div>
                   </div>
 
                   <div className="space-y-1">
                     <h2
-                      className="font-display text-xl sm:text-3xl font-bold text-[var(--ng-text)] mx-auto"
+                      className="ng-hero-enter font-display text-2xl sm:text-[28px] font-bold text-[var(--ng-text)] mx-auto"
                       style={{ textWrap: 'balance' }}
                     >
                       {greeting}
                     </h2>
-                    <p className="text-xs sm:text-sm text-[var(--ng-text-muted)] max-w-md mx-auto leading-relaxed">
+                    <p className="ng-stage-enter text-xs sm:text-sm text-[var(--ng-text-muted)] max-w-xl mx-auto leading-relaxed">
                       {tagline}
                     </p>
                   </div>
                 </div>
 
-                {/* 4 Clean Suggestion Cards (Fill input on tap) */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 sm:gap-3">
-                  {EMPTY_STATE_CARDS.map((card) => {
+                {/* 6 Everyday Suggestion Cards (Fill input on tap, never auto-send) */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 sm:gap-3">
+                  {EMPTY_STATE_CARDS.map((card, idx) => {
                     const Icon = card.icon;
                     return (
                       <button
@@ -903,16 +894,17 @@ export function ChatPage() {
                         type="button"
                         data-testid={card.id}
                         onClick={() => handleFillComposerFromCard(card.prompt)}
-                        className="ng-press text-left min-h-[58px] p-3 sm:p-4 rounded-2xl border border-[var(--ng-border)] bg-[var(--ng-surface)] hover:bg-[var(--ng-surface-2)] hover:border-[var(--ng-border-strong)] group cursor-pointer transition-colors"
+                        style={{ animationDelay: `${95 + idx * 42}ms` }}
+                        className="ng-card-enter ng-press text-left min-h-[56px] p-3 sm:px-3.5 sm:py-3 rounded-2xl border border-[var(--ng-border)] bg-[var(--ng-surface)] hover:bg-[var(--ng-surface-2)] hover:border-[var(--ng-cyan)]/45 hover:-translate-y-0.5 group cursor-pointer transition-all duration-150"
                       >
                         <div className="flex items-center justify-between gap-2">
                           <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--ng-cyan)]">
-                            <Icon className="w-3.5 h-3.5 shrink-0" />
+                            <Icon className="w-3.5 h-3.5 shrink-0 transition-transform duration-150 group-hover:scale-110" />
                             <span>{card.category}</span>
                           </span>
-                          <ArrowRight className="w-4 h-4 text-[var(--ng-text-soft)] group-hover:text-[var(--ng-text)] group-hover:translate-x-0.5 transition-all shrink-0" />
+                          <ArrowRight className="w-4 h-4 text-[var(--ng-text-soft)] group-hover:text-[var(--ng-cyan)] group-hover:translate-x-0.5 transition-all duration-150 shrink-0" />
                         </div>
-                        <div className="font-display font-semibold text-sm text-[var(--ng-text)] mt-1">
+                        <div className="font-display font-semibold text-[13px] sm:text-sm text-[var(--ng-text)] mt-1 leading-snug">
                           {card.title}
                         </div>
                       </button>

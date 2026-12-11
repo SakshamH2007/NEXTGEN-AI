@@ -249,7 +249,7 @@ export function DocumentsPage() {
                   type="text"
                   value={projName}
                   onChange={(e) => setProjName(e.target.value)}
-                  placeholder="Project Name (e.g., Apollo API Migration)"
+                  placeholder="Project Name (e.g., Family Summer Trip)"
                   className="h-10 px-3 rounded-xl border border-[var(--ng-border)] bg-[var(--ng-bg-elevated)] text-sm text-[var(--ng-text)]"
                 />
                 <input
@@ -264,7 +264,7 @@ export function DocumentsPage() {
                 rows={2}
                 value={projInstr}
                 onChange={(e) => setProjInstr(e.target.value)}
-                placeholder="Project-specific rules or stack details (applied only when this project is active)..."
+                placeholder="Project-specific notes or tone preferences (applied only when this project is active)..."
                 className="w-full rounded-xl border border-[var(--ng-border)] bg-[var(--ng-bg-elevated)] p-3 text-sm text-[var(--ng-text)]"
               />
               <button

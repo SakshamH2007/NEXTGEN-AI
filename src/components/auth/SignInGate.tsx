@@ -47,16 +47,53 @@ export function SignInGate() {
   const [submitLoading, setSubmitLoading] = useState(false);
   const [createAccountNotice, setCreateAccountNotice] = useState(false);
   const dialogRef = useRef<HTMLDivElement | null>(null);
+  const previousFocusRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
     if (!signInModalOpen) return;
+    previousFocusRef.current = document.activeElement as HTMLElement | null;
+    const focusTimer = window.setTimeout(() => {
+      const container = dialogRef.current;
+      if (!container) return;
+      const firstInput = container.querySelector<HTMLElement>(
+        'input:not([disabled]), button:not([disabled]), [tabindex]:not([tabindex="-1"])'
+      );
+      firstInput?.focus();
+    }, 20);
+
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
+        e.preventDefault();
         closeSignInModal();
+        return;
+      }
+      if (e.key === 'Tab' && dialogRef.current) {
+        const focusables = Array.from(
+          dialogRef.current.querySelectorAll<HTMLElement>(
+            'button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])'
+          )
+        ).filter((el) => el.offsetParent !== null);
+        if (focusables.length === 0) return;
+        const first = focusables[0];
+        const last = focusables[focusables.length - 1];
+        if (e.shiftKey && document.activeElement === first) {
+          e.preventDefault();
+          last.focus();
+        } else if (!e.shiftKey && document.activeElement === last) {
+          e.preventDefault();
+          first.focus();
+        }
       }
     };
+
     window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
+    return () => {
+      window.clearTimeout(focusTimer);
+      window.removeEventListener('keydown', onKeyDown);
+      if (previousFocusRef.current && document.contains(previousFocusRef.current)) {
+        previousFocusRef.current.focus();
+      }
+    };
   }, [signInModalOpen, closeSignInModal]);
 
   if (!signInModalOpen) return null;
@@ -107,11 +144,17 @@ export function SignInGate() {
         role="dialog"
         aria-modal="true"
         aria-labelledby="gate-heading"
-        className="relative z-10 w-full max-w-md rounded-3xl border border-[var(--ng-border-strong)] bg-[var(--ng-bg-elevated)]/95 backdrop-blur-xl p-6 sm:p-7 space-y-5 max-h-[92dvh] overflow-y-auto ng-scrollbar ng-popover-enter"
+        className="relative z-10 w-full max-w-md rounded-3xl p-[1px] max-h-[92dvh] ng-popover-enter"
         style={{
           boxShadow: 'var(--ng-shadow-lg)',
         }}
       >
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 rounded-3xl ng-gate-animated-border"
+          style={{ backgroundImage: 'var(--ng-accent-gradient)' }}
+        />
+        <div className="relative rounded-[calc(1.5rem-1px)] bg-[var(--ng-bg-elevated)]/96 backdrop-blur-xl p-6 sm:p-7 space-y-5 max-h-[92dvh] overflow-y-auto ng-scrollbar">
         {/* Header */}
         <div className="flex items-start justify-between gap-3">
           <div className="flex flex-col items-center sm:items-start text-center sm:text-left w-full space-y-2">
@@ -192,13 +235,7 @@ export function SignInGate() {
 
         {/* Email & Password Form */}
         <form onSubmit={handleSubmit} noValidate className="space-y-4">
-          <div className="space-y-1.5">
-            <label
-              htmlFor="gate-email-input"
-              className="block text-xs font-semibold text-[var(--ng-text)]"
-            >
-              Email address
-            </label>
+          <div className="relative">
             <input
               id="gate-email-input"
               type="email"
@@ -209,43 +246,47 @@ export function SignInGate() {
                 setEmail(e.target.value);
                 if (formError) setFormError(null);
               }}
-              placeholder="you@example.com"
+              placeholder=" "
               data-testid="gate-email-input"
-              className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl border border-[var(--ng-border)] bg-[var(--ng-surface)] text-sm text-[var(--ng-text)] placeholder:text-[var(--ng-text-soft)] focus:outline-none focus:border-[var(--ng-cyan)] focus:ring-2 focus:ring-[var(--ng-cyan)]/20 transition-all"
+              className="peer w-full min-h-[52px] px-3.5 pt-5 pb-1.5 rounded-xl border border-[var(--ng-border)] bg-[var(--ng-surface)] text-sm text-[var(--ng-text)] placeholder-transparent focus:outline-none focus:border-[var(--ng-cyan)] focus:ring-2 focus:ring-[var(--ng-cyan)]/20 transition-all"
             />
+            <label
+              htmlFor="gate-email-input"
+              className="pointer-events-none absolute left-3.5 top-2 text-[11px] font-semibold text-[var(--ng-cyan)] transition-all peer-placeholder-shown:top-3.5 peer-placeholder-shown:text-sm peer-placeholder-shown:font-medium peer-placeholder-shown:text-[var(--ng-text-soft)] peer-focus:top-2 peer-focus:text-[11px] peer-focus:font-semibold peer-focus:text-[var(--ng-cyan)]"
+            >
+              Email address
+            </label>
           </div>
 
-          <div className="space-y-1.5">
+          <div className="relative">
+            <input
+              id="gate-password-input"
+              type={showPassword ? 'text' : 'password'}
+              name="password"
+              autoComplete="current-password"
+              value={password}
+              onChange={(e) => {
+                setPassword(e.target.value);
+                if (formError) setFormError(null);
+              }}
+              placeholder=" "
+              data-testid="gate-password-input"
+              className="peer w-full min-h-[52px] pl-3.5 pr-11 pt-5 pb-1.5 rounded-xl border border-[var(--ng-border)] bg-[var(--ng-surface)] text-sm text-[var(--ng-text)] placeholder-transparent focus:outline-none focus:border-[var(--ng-cyan)] focus:ring-2 focus:ring-[var(--ng-cyan)]/20 transition-all"
+            />
             <label
               htmlFor="gate-password-input"
-              className="block text-xs font-semibold text-[var(--ng-text)]"
+              className="pointer-events-none absolute left-3.5 top-2 text-[11px] font-semibold text-[var(--ng-cyan)] transition-all peer-placeholder-shown:top-3.5 peer-placeholder-shown:text-sm peer-placeholder-shown:font-medium peer-placeholder-shown:text-[var(--ng-text-soft)] peer-focus:top-2 peer-focus:text-[11px] peer-focus:font-semibold peer-focus:text-[var(--ng-cyan)]"
             >
-              Password
+              Password (at least 6 characters)
             </label>
-            <div className="relative">
-              <input
-                id="gate-password-input"
-                type={showPassword ? 'text' : 'password'}
-                name="password"
-                autoComplete="current-password"
-                value={password}
-                onChange={(e) => {
-                  setPassword(e.target.value);
-                  if (formError) setFormError(null);
-                }}
-                placeholder="At least 6 characters"
-                data-testid="gate-password-input"
-                className="w-full min-h-[44px] pl-3.5 pr-11 py-2.5 rounded-xl border border-[var(--ng-border)] bg-[var(--ng-surface)] text-sm text-[var(--ng-text)] placeholder:text-[var(--ng-text-soft)] focus:outline-none focus:border-[var(--ng-cyan)] focus:ring-2 focus:ring-[var(--ng-cyan)]/20 transition-all"
-              />
-              <button
-                type="button"
-                onClick={() => setShowPassword((prev) => !prev)}
-                aria-label={showPassword ? 'Hide password' : 'Show password'}
-                className="min-w-[44px] min-h-[44px] flex items-center justify-center absolute right-0 top-1/2 -translate-y-1/2 text-[var(--ng-text-soft)] hover:text-[var(--ng-text)] cursor-pointer"
-              >
-                {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-              </button>
-            </div>
+            <button
+              type="button"
+              onClick={() => setShowPassword((prev) => !prev)}
+              aria-label={showPassword ? 'Hide password' : 'Show password'}
+              className="min-w-[44px] min-h-[44px] flex items-center justify-center absolute right-0.5 top-1/2 -translate-y-1/2 text-[var(--ng-text-soft)] hover:text-[var(--ng-text)] cursor-pointer rounded-xl"
+            >
+              {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+            </button>
           </div>
 
           {displayError && (
@@ -280,21 +321,25 @@ export function SignInGate() {
               }}
             >
               {submitLoading && <Loader2 className="w-4 h-4 animate-spin shrink-0" />}
-              <span>{submitLoading ? 'Signing in...' : 'Sign in'}</span>
+              <span>{submitLoading ? 'Signing in...' : 'Demo sign-in (device only)'}</span>
             </button>
 
-            <div className="flex items-center justify-between text-xs pt-1">
+            <div className="flex items-center justify-between gap-2 text-xs pt-1">
               <button
                 type="button"
                 onClick={() => setCreateAccountNotice(true)}
-                className="text-[var(--ng-cyan)] hover:underline cursor-pointer font-medium"
+                className="text-[var(--ng-cyan)] hover:underline cursor-pointer font-medium shrink-0"
               >
                 Create account
               </button>
-              <span className="text-[11px] text-[var(--ng-text-soft)] italic">
+              <span className="text-[11px] text-[var(--ng-text-soft)] italic text-right">
                 Demo sign-in on this device. Not a secure account.
               </span>
             </div>
+            <p className="text-[11px] text-[var(--ng-text-soft)] leading-relaxed">
+              Google Sign-In is required to verify your account for AI models and saved cloud data.
+              Demo sign-in stays on this device only and never unlocks protected features.
+            </p>
           </div>
         </form>
 
@@ -304,10 +349,11 @@ export function SignInGate() {
             type="button"
             onClick={closeSignInModal}
             data-testid="gate-continue-guest-btn"
-            className="min-h-[40px] px-3 py-1.5 rounded-xl border border-[var(--ng-border)] bg-[var(--ng-surface)] hover:bg-[var(--ng-surface-2)] text-xs font-semibold text-[var(--ng-text)] cursor-pointer ng-press w-full"
+            className="min-h-[44px] px-3 py-1.5 rounded-xl border border-[var(--ng-border)] bg-[var(--ng-surface)] hover:bg-[var(--ng-surface-2)] text-xs font-semibold text-[var(--ng-text)] cursor-pointer ng-press w-full"
           >
             Continue as guest
           </button>
+        </div>
         </div>
       </div>
     </div>

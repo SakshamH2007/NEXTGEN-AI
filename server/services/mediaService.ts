@@ -24,6 +24,7 @@ export interface ImageGenerationRequest {
     mimeType: string;
     base64Data: string;
   };
+  signal?: AbortSignal;
 }
 
 export interface ImageGenerationResult {
@@ -41,6 +42,7 @@ export interface MusicGenerationRequest {
     mimeType: string;
     base64Data: string;
   };
+  signal?: AbortSignal;
 }
 
 export interface MusicGenerationResult {
@@ -72,6 +74,7 @@ export interface AudioTranscribeRequest {
   audioBase64: string;
   mimeType: string;
   prompt?: string;
+  signal?: AbortSignal;
 }
 
 export async function generateOrEditImage(
@@ -132,6 +135,7 @@ export async function generateOrEditImage(
       config: {
         imageConfig,
         ...(tools ? { tools } : {}),
+        ...(req.signal ? { abortSignal: req.signal } : {}),
       },
     });
 
@@ -196,6 +200,7 @@ export async function generateMusicTrack(
     const stream = await ai.models.generateContentStream({
       model: req.modelId,
       contents,
+      ...(req.signal ? { config: { abortSignal: req.signal } } : {}),
     });
 
     const audioBuffers: Buffer[] = [];
@@ -203,6 +208,7 @@ export async function generateMusicTrack(
     let audioMimeType = 'audio/mpeg';
 
     for await (const chunk of stream) {
+      if (req.signal?.aborted) break;
       const outParts = chunk.candidates?.[0]?.content?.parts ?? [];
       for (const part of outParts) {
         if (part.inlineData?.data) {
@@ -303,10 +309,14 @@ export async function transcribeAudioClip(
   let lastError: unknown = null;
 
   for (const modelId of candidates) {
+    if (req.signal?.aborted) {
+      throw new Error('Request timed out');
+    }
     try {
       const response = await ai.models.generateContent({
         model: modelId,
         contents: { parts: [audioPart, { text: instruction }] },
+        ...(req.signal ? { config: { abortSignal: req.signal } } : {}),
       });
       const transcript = (response.text ?? '').trim();
       if (!transcript) {
@@ -335,10 +345,26 @@ export async function transcribeAudioClip(
   throw mapGeminiError(lastError, candidates[0]);
 }
 
-export async function checkStudioServicesHealth(sessionToken: string | null): Promise<StudioHealthSummary> {
+export async function checkStudioServicesHealth(
+  sessionToken: string | null,
+  isAuthenticatedUser = false
+): Promise<StudioHealthSummary> {
   const { apiKey } = resolveEffectiveApiKey('gemini', sessionToken);
   const openrouterKey = resolveEffectiveApiKey('openrouter', sessionToken).apiKey;
   const timestamp = new Date().toISOString();
+
+  if (!isAuthenticatedUser && apiKey) {
+    const services: StudioServiceHealth[] = [
+      { id: 'creative', name: 'Creative Writing', status: 'ready', modelId: 'gemini-4-hydrogen', note: 'Server Gemini key configured; Google sign-in required to run requests' },
+      { id: 'voice', name: 'Browser Voice Studio', status: 'ready', modelId: 'Web Speech API', note: 'Free browser Speech Input & Read Aloud' },
+      { id: 'image', name: 'Image Lab', status: 'degraded', modelId: 'gemini-3.1-flash-lite-image', note: 'Sign in with Google to verify key permissions' },
+      { id: 'music', name: 'Music Lab', status: 'degraded', modelId: 'lyria-3-clip-preview', note: 'Sign in with Google to verify key permissions' },
+      { id: 'video', name: 'Video & Animate', status: 'degraded', modelId: 'gemini-omni-1.2-flash', note: 'Sign in with Google to verify key permissions' },
+      { id: 'transcribe', name: 'Audio Transcribe', status: 'ready', modelId: 'gemini-3.5-transcribe', note: 'Sign in with Google to use transcription' },
+      { id: 'live', name: 'Live Voice', status: 'degraded', modelId: 'gemini-3.8-live', note: 'Sign in with Google to verify Live access' },
+    ];
+    return { overall: 'ready', services, timestamp };
+  }
 
   if (!apiKey && !openrouterKey) {
     const services: StudioServiceHealth[] = [
@@ -366,10 +392,12 @@ export async function checkStudioServicesHealth(sessionToken: string | null): Pr
     return { overall: 'degraded', services, timestamp };
   }
 
+  const listController = new AbortController();
+  const listTimer = setTimeout(() => listController.abort(), 12_000);
   try {
     const ai = createGeminiClient(apiKey!);
     const discoveredIds = new Set<string>();
-    const pager = await ai.models.list({ config: { pageSize: 100 } });
+    const pager = await ai.models.list({ config: { pageSize: 100, abortSignal: listController.signal } });
     for await (const raw of pager) {
       const cleanId = (raw.name || '').replace(/^models\//, '').trim();
       if (cleanId) discoveredIds.add(cleanId);
@@ -472,6 +500,8 @@ export async function checkStudioServicesHealth(sessionToken: string | null): Pr
       { id: 'live', name: 'Live Voice', status: 'degraded', modelId: 'gemini-3.8-live', note: msg },
     ];
     return { overall: 'degraded', services, timestamp };
+  } finally {
+    clearTimeout(listTimer);
   }
 }
 

@@ -10,11 +10,11 @@ import type {
 
 export const STARTER_PERSONAS: Array<Omit<CustomPersona, 'createdAt' | 'updatedAt'>> = [
   {
-    id: 'persona-senior-reviewer',
-    name: 'Code Architect',
-    tagline: 'Direct systems review, security checks, and clean refactoring',
+    id: 'persona-clear-organizer',
+    name: 'Clear Organizer',
+    tagline: 'Structured checklists, practical next steps, and calm planning',
     instructions:
-      'Review architecture and code with high engineering rigor. Highlight failure modes, edge cases, race conditions, and concrete improvements cleanly.',
+      'Break goals down into clear checklists, realistic timelines, and simple next steps without extra clutter.',
     accentColor: '#22d3ee',
   },
   {
@@ -22,15 +22,15 @@ export const STARTER_PERSONAS: Array<Omit<CustomPersona, 'createdAt' | 'updatedA
     name: 'Socratic Mentor',
     tagline: 'Builds intuition with clear analogies and guided questions',
     instructions:
-      'Explain concepts step by step from first principles using real-world analogies, short checkpoints, and active recall questions when helpful.',
+      'Explain concepts step by step in simple words using real-world analogies, short checkpoints, and helpful examples.',
     accentColor: '#a855f7',
   },
   {
     id: 'persona-executive-editor',
-    name: 'Executive Editor',
-    tagline: 'Crisp, persuasive, zero-fluff product and strategy writing',
+    name: 'Clear Editor',
+    tagline: 'Crisp, persuasive, warm writing for everyday messages and articles',
     instructions:
-      'Write with clarity, brevity, and executive polish. Lead with conclusions, organize with scannable structure, and eliminate filler.',
+      'Write with clarity, brevity, and natural flow. Lead with main points, organize cleanly, and remove filler.',
     accentColor: '#10b981',
   },
 ];
@@ -39,37 +39,37 @@ export const STARTER_PROMPT_SNIPPETS: Array<Omit<PromptSnippet, 'createdAt' | 'u
   {
     id: 'snippet-explain',
     slug: 'explain',
-    title: 'Explain Like I Know Basics',
+    title: 'Explain in Simple Words',
     category: 'Learning',
     content:
-      'Explain the core mechanism, mental model, and common pitfalls behind this topic in clear steps:\n\nTopic: ',
+      'Explain a concept step by step using plain everyday language and one helpful example:\n\nTopic: ',
     usageCount: 0,
   },
   {
     id: 'snippet-review',
-    slug: 'review',
-    title: 'Code & Security Audit',
-    category: 'Engineering',
+    slug: 'polish',
+    title: 'Clarity & Tone Polish',
+    category: 'Writing',
     content:
-      'Audit this snippet for bugs, security risks, edge cases, and performance improvements, then show the cleanest fix:\n\n```\n\n```',
+      'Review this draft for clarity, warm tone, and missing details, then suggest a cleaner version:\n\n',
     usageCount: 0,
   },
   {
-    id: 'snippet-prd',
-    slug: 'prd',
-    title: 'Concise Product Spec',
-    category: 'Product',
+    id: 'snippet-trip',
+    slug: 'trip',
+    title: 'Weekend Trip Plan',
+    category: 'Planning',
     content:
-      'Draft a crisp 1-page feature spec covering Problem, User Flows, Edge Cases, Data Model, and Rollout Risks for:\n\nFeature: ',
+      'Organize a balanced itinerary covering stops, meal ideas, packing checklist, and calm pacing for:\n\nDestination: ',
     usageCount: 0,
   },
   {
-    id: 'snippet-ui',
-    slug: 'ui',
-    title: 'Interactive HTML/SVG Prototype',
-    category: 'Design',
+    id: 'snippet-gifts',
+    slug: 'gifts',
+    title: 'Thoughtful Gift Ideas',
+    category: 'Everyday',
     content:
-      'Create a self-contained responsive HTML + CSS (+ minimal JS if helpful) prototype in a single ```html code block for:\n\nConcept: ',
+      'Brainstorm 6 thoughtful gift ideas with a short reason for each based on these interests:\n\nInterests: ',
     usageCount: 0,
   },
 ];

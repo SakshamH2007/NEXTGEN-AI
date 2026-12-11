@@ -140,12 +140,15 @@ export class OpenRouterProvider implements AIProviderAdapter {
   readonly name = 'OpenRouter';
 
   async validateKey(apiKey: string): Promise<{ valid: boolean; message: string }> {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 10_000);
     try {
       const res = await fetch(`${OPENROUTER_BASE_URL}/auth/key`, {
         method: 'GET',
         headers: {
           Authorization: `Bearer ${apiKey}`,
         },
+        signal: controller.signal,
       });
       if (!res.ok) {
         if (res.status === 401 || res.status === 403) {
@@ -156,6 +159,8 @@ export class OpenRouterProvider implements AIProviderAdapter {
       return { valid: true, message: 'OpenRouter API key verified for this session.' };
     } catch (err) {
       return { valid: false, message: extractSafeErrorMessage(err) };
+    } finally {
+      clearTimeout(timer);
     }
   }
 

@@ -59,13 +59,16 @@ import {
 } from '../services/firestoreService.ts';
 import {
   clearGuestHistoryStorage,
+  clearLocalDisplayPreferences,
   DEFAULT_CUSTOM_INSTRUCTIONS,
   DEFAULT_PERSONALIZATION,
+  deleteDeviceChatsStorage,
   loadActiveConversationId,
   loadActivePersonaId,
   loadArenaHistory,
   loadCanvasDocuments,
   loadCustomInstructions,
+  loadDisplayPreferences,
   loadGuestConversations,
   loadGuestMessagesMap,
   loadHasEnteredApp,
@@ -85,6 +88,7 @@ import {
   saveArenaHistory,
   saveCanvasDocuments,
   saveCustomInstructions,
+  saveDisplayPreferences,
   saveGuestConversations,
   saveGuestMessagesMap,
   saveHasEnteredApp,
@@ -166,6 +170,12 @@ import {
   sanitizeSlug,
   scheduleFlashcardReview,
 } from '../utils/workspaceExpansionLogic.ts';
+import {
+  DEFAULT_DISPLAY_PREFERENCES,
+  normalizeDisplayPreferences,
+  shouldReduceMotion,
+  type DisplayPreferences,
+} from '../utils/displayPreferences.ts';
 import { useAuth } from './AuthContext.tsx';
 import { useConnectivity } from './ConnectivityContext.tsx';
 import { useTheme } from './ThemeContext.tsx';
@@ -189,6 +199,12 @@ interface AppContextValue {
 
   sidebarCollapsed: boolean;
   setSidebarCollapsed: (collapsed: boolean) => void;
+
+  displayPrefs: DisplayPreferences;
+  reduceMotionActive: boolean;
+  updateDisplayPrefs: (patch: Partial<DisplayPreferences>) => void;
+  clearLocalPreferences: () => void;
+  deleteDeviceChats: () => void;
 
   providers: AIProviderStatus[];
   models: AIModel[];
@@ -446,6 +462,7 @@ const VALID_SECTIONS: Set<AppSection> = new Set([
   'analytics',
   'how-to-use',
   'settings',
+  'profile',
 ]);
 
 function generateId(): string {
@@ -489,9 +506,42 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     return 'welcome';
   });
 
-  const [sidebarCollapsed, setSidebarCollapsedState] = useState<boolean>(() =>
-    loadSidebarCollapsed()
+  const [displayPrefs, setDisplayPrefsState] = useState<DisplayPreferences>(() =>
+    loadDisplayPreferences()
   );
+  const [osReducedMotion, setOsReducedMotion] = useState<boolean>(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return false;
+    return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  });
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
+    const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const onChange = (e: MediaQueryListEvent) => setOsReducedMotion(e.matches);
+    mq.addEventListener?.('change', onChange);
+    return () => mq.removeEventListener?.('change', onChange);
+  }, []);
+
+  const reduceMotionActive = shouldReduceMotion(osReducedMotion, displayPrefs.reduceMotionOverride);
+
+  useEffect(() => {
+    if (typeof document !== 'undefined') {
+      document.documentElement.dataset.reduceMotion = reduceMotionActive ? 'true' : 'false';
+    }
+  }, [reduceMotionActive]);
+
+  const updateDisplayPrefs = useCallback((patch: Partial<DisplayPreferences>) => {
+    setDisplayPrefsState((prev) => {
+      const next = normalizeDisplayPreferences({ ...prev, ...patch });
+      saveDisplayPreferences(next);
+      return next;
+    });
+  }, []);
+
+  const [sidebarCollapsed, setSidebarCollapsedState] = useState<boolean>(() => {
+    const prefs = loadDisplayPreferences();
+    return prefs.startSidebarCollapsed ? true : loadSidebarCollapsed();
+  });
   const setSidebarCollapsed = useCallback((collapsed: boolean) => {
     setSidebarCollapsedState(collapsed);
     saveSidebarCollapsed(collapsed);
@@ -553,19 +603,6 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const refreshStudioHealth = useCallback(
     async (forceRefresh = false) => {
       if (isOffline) {
-        setStudioHealth((prev) =>
-          prev
-            ? {
-                ...prev,
-                overall: 'offline',
-                timestamp: new Date().toISOString(),
-              }
-            : {
-                overall: 'offline',
-                services: [],
-                timestamp: new Date().toISOString(),
-              }
-        );
         return;
       }
       setStudioHealthLoading(true);
@@ -574,6 +611,15 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         setStudioHealth(summary);
       } catch (err) {
         reportRequestFailure(err);
+        setStudioHealth((prev) =>
+          prev
+            ? {
+                ...prev,
+                overall: 'degraded',
+                timestamp: new Date().toISOString(),
+              }
+            : null
+        );
       } finally {
         setStudioHealthLoading(false);
       }
@@ -1258,6 +1304,24 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       await clearAllCloudConversations(user.uid);
     }
     addToast('info', 'Conversation history cleared.');
+  }, [user, commitConversationAndMessages, setActiveConversationSync, addToast]);
+
+  const clearLocalPreferences = useCallback(() => {
+    clearLocalDisplayPreferences();
+    setDisplayPrefsState(DEFAULT_DISPLAY_PREFERENCES);
+    setSidebarCollapsedState(false);
+    setTheme('midnight');
+    addToast('info', 'Local theme and display preferences cleared. Your chats were kept.');
+  }, [setTheme, addToast]);
+
+  const deleteDeviceChats = useCallback(() => {
+    deleteDeviceChatsStorage();
+    setGuestMigrationCount(0);
+    if (!user) {
+      commitConversationAndMessages([], {});
+      setActiveConversationSync(null);
+    }
+    addToast('info', 'All chats on this device were deleted.');
   }, [user, commitConversationAndMessages, setActiveConversationSync, addToast]);
 
   const exportConversation = useCallback(
@@ -3232,6 +3296,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       enterWorkspace,
       sidebarCollapsed,
       setSidebarCollapsed,
+      displayPrefs,
+      reduceMotionActive,
+      updateDisplayPrefs,
+      clearLocalPreferences,
+      deleteDeviceChats,
       providers,
       models,
       modelsLoading,
@@ -3369,6 +3438,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       enterWorkspace,
       sidebarCollapsed,
       setSidebarCollapsed,
+      displayPrefs,
+      reduceMotionActive,
+      updateDisplayPrefs,
+      clearLocalPreferences,
+      deleteDeviceChats,
       providers,
       models,
       modelsLoading,

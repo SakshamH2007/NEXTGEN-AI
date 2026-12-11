@@ -1,5 +1,5 @@
 export type PromptCategory =
-  | 'Coding'
+  | 'Everyday'
   | 'Writing'
   | 'Analysis'
   | 'Research'
@@ -24,7 +24,7 @@ export interface TemplateVariableDef {
 
 export const PROMPT_CATEGORIES: Array<'All' | PromptCategory> = [
   'All',
-  'Coding',
+  'Everyday',
   'Writing',
   'Analysis',
   'Research',
@@ -34,31 +34,31 @@ export const PROMPT_CATEGORIES: Array<'All' | PromptCategory> = [
 
 export const PROMPT_LIBRARY_TEMPLATES: PromptLibraryTemplate[] = [
   {
-    id: 'code-review-security',
-    title: 'Code Review & Security Audit',
-    category: 'Coding',
-    description: 'Audit code for edge cases, security risks, performance bottlenecks, and clean fixes.',
-    tags: ['security', 'bugfix', 'refactor'],
+    id: 'everyday-weekend-trip',
+    title: 'Weekend Trip Itinerary',
+    category: 'Everyday',
+    description: 'Plan a relaxed 2-day trip with neighborhood walks, food stops, and pacing.',
+    tags: ['travel', 'itinerary', 'weekend'],
     template:
-      'Review this {{language}} code focusing on {{focus}}. Identify bugs, security risks, and performance issues, then provide an improved version.\n\n```{{language}}\n{{code}}\n```',
+      'Plan a weekend trip to {{destination}} for {{travelers}}. Focus on {{interests}}, keep walking times relaxed, and suggest cozy meal spots.\n\nPreferences:\n{{notes}}',
   },
   {
-    id: 'debug-root-cause',
-    title: 'Debug Root Cause & Fix',
-    category: 'Coding',
-    description: 'Diagnose an error message and isolate the exact root cause with a verified fix.',
-    tags: ['debugging', 'error', 'stacktrace'],
+    id: 'everyday-simple-guide',
+    title: 'Explain a Topic Step by Step',
+    category: 'Everyday',
+    description: 'Break down any subject into clear, plain-language steps anyone can follow.',
+    tags: ['learning', 'simple', 'steps'],
     template:
-      'Help me debug this issue.\n\nError or symptom:\n{{error_message}}\n\nRelevant code:\n```\n{{code_snippet}}\n```\n\nExplain why it happens and show the cleanest fix.',
+      'Explain {{topic}} in simple words step by step for someone who wants {{goal}}. Avoid jargon and include one everyday comparison.\n\nContext:\n{{details}}',
   },
   {
-    id: 'system-architecture',
-    title: 'System & API Architecture',
-    category: 'Coding',
-    description: 'Design scalable data models, API boundaries, caching, and failure handling.',
-    tags: ['architecture', 'api', 'backend'],
+    id: 'everyday-gift-ideas',
+    title: 'Thoughtful Gift Brainstorm',
+    category: 'Everyday',
+    description: 'Generate practical and creative gift ideas tailored to budget and hobbies.',
+    tags: ['gifts', 'brainstorm', 'ideas'],
     template:
-      'Design a clean, resilient system architecture for {{system_goal}}.\n\nKey constraints & scale:\n{{constraints}}\n\nInclude component boundaries, data model, API endpoints, and failure modes.',
+      'Brainstorm 6 thoughtful gift ideas for {{recipient}} who enjoys {{hobbies}}.\n\nBudget and occasion:\n{{budget_occasion}}\n\nInclude why each option fits well.',
   },
   {
     id: 'write-executive-brief',
@@ -115,13 +115,13 @@ export const PROMPT_LIBRARY_TEMPLATES: PromptLibraryTemplate[] = [
       'Explain {{concept}} from first principles for someone at a {{experience_level}} level. Use a memorable real-world analogy, key mechanics, and 2 common misconceptions.',
   },
   {
-    id: 'research-tech-compare',
-    title: 'Technology & Approach Comparison',
+    id: 'research-choice-compare',
+    title: 'Everyday Choice Comparison',
     category: 'Research',
-    description: 'Contrast two tools, frameworks, or methods with concrete pros and cons.',
-    tags: ['compare', 'benchmarks', 'evaluation'],
+    description: 'Contrast two options side by side across cost, comfort, and practical pros and cons.',
+    tags: ['compare', 'choices', 'evaluation'],
     template:
-      'Compare {{option_a}} vs {{option_b}} specifically for {{use_case}}. Contrast developer ergonomics, performance, limitations, and when to choose each.',
+      'Compare {{option_a}} vs {{option_b}} specifically for {{situation}}. Contrast everyday convenience, cost, limitations, and when to choose each.',
   },
   {
     id: 'productivity-study-plan',
@@ -153,9 +153,8 @@ export const PROMPT_LIBRARY_TEMPLATES: PromptLibraryTemplate[] = [
 ];
 
 const MULTILINE_KEYS = new Set([
-  'code',
-  'code_snippet',
-  'error_message',
+  'details',
+  'budget_occasion',
   'source_text',
   'key_points',
   'constraints',

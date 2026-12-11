@@ -32,8 +32,7 @@ function loadGateSessionUser(): GateSessionUser | null {
     if (
       typeof parsed.email === 'string' &&
       parsed.email.includes('@') &&
-      typeof parsed.displayName === 'string' &&
-      parsed.displayName.trim()
+      typeof parsed.displayName === 'string'
     ) {
       return { email: parsed.email, displayName: parsed.displayName.trim() };
     }
@@ -66,6 +65,7 @@ interface AuthContextValue {
   user: User | null;
   gateUser: GateSessionUser | null;
   isSignedIn: boolean;
+  isDemoUser: boolean;
   isGateUnlocked: boolean;
   isAuthLoading: boolean;
   isGuest: boolean;
@@ -86,11 +86,7 @@ const AuthContext = createContext<AuthContextValue | null>(null);
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
-  const [gateUser, setGateUser] = useState<GateSessionUser | null>(() => {
-    const initial = loadGateSessionUser();
-    setGuestSessionActive(!initial);
-    return initial;
-  });
+  const [gateUser, setGateUser] = useState<GateSessionUser | null>(() => loadGateSessionUser());
   const [isAuthLoading, setIsAuthLoading] = useState<boolean>(Boolean(auth));
   const [firestoreOffline, setFirestoreOffline] = useState<boolean>(false);
   const [authError, setAuthError] = useState<string | null>(
@@ -98,7 +94,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   );
   const [signInModalOpen, setSignInModalOpen] = useState<boolean>(false);
 
-  const isSignedIn = Boolean(user || gateUser);
+  // Only a real Firebase user counts as signed in; demo gateUser is strictly a local UI preview.
+  const isSignedIn = Boolean(user);
+  const isDemoUser = Boolean(!user && gateUser);
   const isGuest = !isSignedIn;
 
   useEffect(() => {
@@ -153,7 +151,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       email: result.email,
       displayName: result.displayName,
     };
-    setGuestSessionActive(false);
+    // Demo sign-in is local device preview only — it never grants signed-in privileges or unlocks guest limits.
     setGateUser(nextUser);
     setSignInModalOpen(false);
     if (typeof window !== 'undefined') {
@@ -210,6 +208,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         user,
         gateUser,
         isSignedIn,
+        isDemoUser,
         isGateUnlocked: isSignedIn,
         isAuthLoading,
         isGuest,

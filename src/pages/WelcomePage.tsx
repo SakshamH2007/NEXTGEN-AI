@@ -15,15 +15,27 @@ import {
   Play,
   Sparkles,
 } from 'lucide-react';
+import { FeatureTour } from '../components/common/FeatureTour.tsx';
 import { NextgenLogo } from '../components/common/NextgenLogo.tsx';
 import { THEMES } from '../config/models.ts';
 import { useApp } from '../contexts/AppContext.tsx';
 import { useAuth } from '../contexts/AuthContext.tsx';
+import { useConnectivity } from '../contexts/ConnectivityContext.tsx';
 import { useTheme } from '../contexts/ThemeContext.tsx';
+import { deriveConnectionSummary } from '../utils/networkLogic.ts';
 
 export function WelcomePage() {
-  const { enterWorkspace, providers, connectProviderKey } = useApp();
+  const { enterWorkspace, providers, connectProviderKey, studioHealth, studioHealthLoading } = useApp();
   const { user, signInWithGoogle, authError, clearAuthError } = useAuth();
+  const {
+    browserOnline,
+    backendReachable,
+    status: connectivityStatus,
+    isOffline,
+    isChecking,
+    hasCheckedOnce,
+    lastErrorReason,
+  } = useConnectivity();
   const { theme, setTheme } = useTheme();
 
   const [openrouterKey, setOpenrouterKey] = useState('');
@@ -34,6 +46,16 @@ export function WelcomePage() {
 
   const geminiStatus = providers.find((p) => p.id === 'gemini');
   const openrouterStatus = providers.find((p) => p.id === 'openrouter');
+  const connectionSummary = deriveConnectionSummary({
+    browserOnline,
+    backendReachable,
+    connectivityStatus,
+    isChecking,
+    hasCheckedOnce,
+    studioOverall: studioHealth?.overall ?? null,
+    studioHealthLoading,
+    lastErrorReason,
+  });
 
   const handleGoogleEnter = async () => {
     const ok = await signInWithGoogle();
@@ -63,10 +85,10 @@ export function WelcomePage() {
     <div className="min-h-screen ng-app-bg flex flex-col overflow-x-hidden">
       {/* Header */}
       <header className="w-full border-b border-[var(--ng-border)] bg-[var(--ng-glass)] backdrop-blur-md sticky top-0 z-20">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
-          <NextgenLogo size={34} intensity="idle" />
+        <div className="max-w-6xl mx-auto px-3 sm:px-6 h-16 flex items-center justify-between gap-2 sm:gap-3">
+          <NextgenLogo size={30} compact intensity="idle" />
 
-          <div className="flex items-center gap-2 sm:gap-3">
+          <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
             <div className="hidden md:flex items-center gap-1 p-1 rounded-xl border border-[var(--ng-border)] bg-[var(--ng-surface)]">
               {THEMES.map((t) => (
                 <button
@@ -87,18 +109,21 @@ export function WelcomePage() {
             <button
               type="button"
               onClick={() => enterWorkspace('how-to-use')}
-              className="min-h-[40px] px-3 inline-flex items-center gap-1.5 rounded-xl border border-[var(--ng-border)] bg-[var(--ng-surface)] hover:bg-[var(--ng-surface-2)] text-xs sm:text-sm font-medium text-[var(--ng-text)] transition-colors cursor-pointer whitespace-nowrap"
+              aria-label="How to Use"
+              className="min-h-[44px] sm:min-h-[40px] px-2.5 sm:px-3 inline-flex items-center gap-1.5 rounded-xl border border-[var(--ng-border)] bg-[var(--ng-surface)] hover:bg-[var(--ng-surface-2)] text-xs sm:text-sm font-medium text-[var(--ng-text)] transition-colors cursor-pointer whitespace-nowrap"
             >
-              <BookOpen className="w-4 h-4 text-[var(--ng-cyan)]" />
+              <BookOpen className="w-4 h-4 text-[var(--ng-cyan)] shrink-0" />
               <span>How to Use</span>
             </button>
 
             <button
               type="button"
               onClick={() => enterWorkspace('chat')}
-              className="min-h-[40px] px-3.5 inline-flex items-center gap-1.5 rounded-xl bg-[var(--ng-surface-2)] hover:bg-[var(--ng-accent)] hover:text-[var(--ng-accent-fg)] text-xs sm:text-sm font-semibold text-[var(--ng-text)] transition-colors cursor-pointer whitespace-nowrap"
+              aria-label="Skip Introduction"
+              className="min-h-[44px] sm:min-h-[40px] px-3 sm:px-3.5 inline-flex items-center gap-1.5 rounded-xl bg-[var(--ng-surface-2)] hover:bg-[var(--ng-accent)] hover:text-[var(--ng-accent-fg)] text-xs sm:text-sm font-semibold text-[var(--ng-text)] transition-colors cursor-pointer whitespace-nowrap"
             >
-              <span>Skip Introduction</span>
+              <span className="sm:hidden">Skip</span>
+              <span className="hidden sm:inline">Skip Introduction</span>
             </button>
           </div>
         </div>
@@ -107,13 +132,16 @@ export function WelcomePage() {
       {/* Main Hero & Live Provider Onboarding */}
       <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-8 sm:py-12 space-y-10">
         <section className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
-          <div className="lg:col-span-7 space-y-5">
+          <div className="lg:col-span-7 space-y-5 ng-hero-enter">
             <div className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-widest text-[var(--ng-cyan)]">
               <Sparkles className="w-3.5 h-3.5" />
               <span>NEXTGEN AI 3.0</span>
             </div>
 
-            <h1 className="font-display text-3xl sm:text-5xl font-extrabold tracking-tight text-[var(--ng-text)] leading-[1.1]">
+            <h1
+              className="font-display text-3xl sm:text-5xl font-extrabold tracking-tight text-[var(--ng-text)] leading-[1.1]"
+              style={{ textWrap: 'balance' }}
+            >
               Meet Your New AI Workspace.
             </h1>
 
@@ -140,7 +168,7 @@ export function WelcomePage() {
               <button
                 type="button"
                 onClick={() => enterWorkspace('chat')}
-                className="min-h-[48px] px-6 py-3 inline-flex items-center gap-2 rounded-xl bg-[var(--ng-accent)] hover:bg-[var(--ng-accent-hover)] text-[var(--ng-accent-fg)] text-sm sm:text-base font-semibold shadow-md transition-colors cursor-pointer"
+                className="min-h-[48px] px-6 py-3 inline-flex items-center gap-2 rounded-xl bg-[var(--ng-accent)] hover:bg-[var(--ng-accent-hover)] text-[var(--ng-accent-fg)] text-sm sm:text-base font-semibold shadow-md transition-colors cursor-pointer ng-press"
               >
                 <span>{user ? 'Open AI Workspace' : 'Get Started'}</span>
                 <ArrowRight className="w-4 h-4" />
@@ -150,7 +178,7 @@ export function WelcomePage() {
                 <button
                   type="button"
                   onClick={() => void handleGoogleEnter()}
-                  className="min-h-[48px] px-5 py-3 inline-flex items-center gap-2 rounded-xl border border-[var(--ng-border-strong)] bg-[var(--ng-surface)] hover:bg-[var(--ng-surface-2)] text-sm sm:text-base font-semibold text-[var(--ng-text)] transition-colors cursor-pointer"
+                  className="min-h-[48px] px-5 py-3 inline-flex items-center gap-2 rounded-xl border border-[var(--ng-border-strong)] bg-[var(--ng-surface)] hover:bg-[var(--ng-surface-2)] text-sm sm:text-base font-semibold text-[var(--ng-text)] transition-colors cursor-pointer ng-press"
                 >
                   <LogIn className="w-4 h-4 text-[var(--ng-cyan)]" />
                   <span>Sign in with Google</span>
@@ -160,7 +188,7 @@ export function WelcomePage() {
               <button
                 type="button"
                 onClick={() => enterWorkspace('models')}
-                className="min-h-[48px] px-5 py-3 inline-flex items-center gap-2 rounded-xl border border-[var(--ng-border)] bg-[var(--ng-surface)] hover:bg-[var(--ng-surface-2)] text-sm font-medium text-[var(--ng-text-muted)] hover:text-[var(--ng-text)] transition-colors cursor-pointer"
+                className="min-h-[48px] px-5 py-3 inline-flex items-center gap-2 rounded-xl border border-[var(--ng-border)] bg-[var(--ng-surface)] hover:bg-[var(--ng-surface-2)] text-sm font-medium text-[var(--ng-text-muted)] hover:text-[var(--ng-text)] transition-colors cursor-pointer ng-press"
               >
                 <Cpu className="w-4 h-4" />
                 <span>Explore AI Models</span>
@@ -169,7 +197,7 @@ export function WelcomePage() {
               <button
                 type="button"
                 onClick={() => window.dispatchEvent(new CustomEvent('nextgen-replay-brand-intro'))}
-                className="min-h-[48px] px-4 py-3 inline-flex items-center gap-2 rounded-xl border border-[var(--ng-border)] bg-[var(--ng-surface)] hover:bg-[var(--ng-surface-2)] text-sm font-medium text-[var(--ng-text-muted)] hover:text-[var(--ng-cyan)] transition-colors cursor-pointer"
+                className="min-h-[48px] px-4 py-3 inline-flex items-center gap-2 rounded-xl border border-[var(--ng-border)] bg-[var(--ng-surface)] hover:bg-[var(--ng-surface-2)] text-sm font-medium text-[var(--ng-text-muted)] hover:text-[var(--ng-cyan)] transition-colors cursor-pointer ng-press"
               >
                 <Play className="w-4 h-4 text-[var(--ng-cyan)]" />
                 <span>Watch Intro</span>
@@ -178,9 +206,24 @@ export function WelcomePage() {
           </div>
 
           {/* Animated Brand Centerpiece */}
-          <div className="lg:col-span-5 flex justify-center">
+          <div className="lg:col-span-5 flex justify-center ng-stage-enter">
             <div className="w-full max-w-sm rounded-3xl ng-card p-6 text-center space-y-4">
-              <div className="flex justify-center py-2">
+              <div className="flex items-center justify-center gap-2 text-xs font-medium text-[var(--ng-text-muted)]">
+                <span
+                  className={`w-2 h-2 rounded-full shrink-0 ${
+                    connectionSummary.tone === 'online'
+                      ? 'bg-[var(--ng-success)]'
+                      : connectionSummary.tone === 'checking'
+                        ? 'bg-[var(--ng-cyan)] animate-pulse'
+                        : connectionSummary.tone === 'warning'
+                          ? 'bg-[var(--ng-warning)]'
+                          : 'bg-[var(--ng-danger)]'
+                  }`}
+                />
+                <span data-testid="welcome-connection-status">{connectionSummary.headline}</span>
+              </div>
+
+              <div className="flex justify-center py-2 ng-emblem-enter">
                 <NextgenLogo size={76} showWordmark={false} intensity="hero" />
               </div>
               <div className="space-y-1">
@@ -197,26 +240,45 @@ export function WelcomePage() {
                   <p className="font-semibold text-[var(--ng-text)]">Google Gemini</p>
                   <p
                     className={`mt-0.5 text-[11px] ${
-                      geminiStatus?.available ? 'text-[var(--ng-success)]' : 'text-[var(--ng-text-soft)]'
+                      isOffline
+                        ? 'text-[var(--ng-danger)]'
+                        : geminiStatus?.available
+                          ? 'text-[var(--ng-success)]'
+                          : 'text-[var(--ng-text-soft)]'
                     }`}
                   >
-                    {geminiStatus?.available ? 'Connected & Ready' : 'Session key optional'}
+                    {isOffline
+                      ? 'Offline'
+                      : geminiStatus?.available
+                        ? 'Connected & Ready'
+                        : 'Session key optional'}
                   </p>
                 </div>
                 <div className="rounded-xl border border-[var(--ng-border)] bg-[var(--ng-bg-elevated)] p-2.5">
                   <p className="font-semibold text-[var(--ng-text)]">OpenRouter</p>
                   <p
                     className={`mt-0.5 text-[11px] ${
-                      openrouterStatus?.available ? 'text-[var(--ng-success)]' : 'text-[var(--ng-text-soft)]'
+                      isOffline
+                        ? 'text-[var(--ng-danger)]'
+                        : openrouterStatus?.available
+                          ? 'text-[var(--ng-success)]'
+                          : 'text-[var(--ng-text-soft)]'
                     }`}
                   >
-                    {openrouterStatus?.available ? 'Connected & Ready' : 'Connect for free router'}
+                    {isOffline
+                      ? 'Offline'
+                      : openrouterStatus?.available
+                        ? 'Connected & Ready'
+                        : 'Connect for free router'}
                   </p>
                 </div>
               </div>
             </div>
           </div>
         </section>
+
+        {/* Interactive Feature Tour on Home */}
+        <FeatureTour />
 
         {/* Optional Live Key Setup Cards */}
         <section className="grid grid-cols-1 lg:grid-cols-2 gap-4">

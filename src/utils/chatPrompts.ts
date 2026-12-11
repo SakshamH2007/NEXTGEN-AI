@@ -183,22 +183,22 @@ export const STARTER_PROMPT_POOL: StarterPromptItem[] = [
       'Create a 5-day 25-minute weeknight dinner plan with overlapping fresh ingredients and a compact grocery list.',
   },
 
-  // Technology & Coding (balanced minority, never dominates)
+  // Step-by-Step Guides (everyday clarity)
   {
-    id: 'tech-api',
+    id: 'step-concept',
     category: 'coding',
-    categoryLabel: 'Tech & Code',
-    title: 'Design a resilient TypeScript API',
+    categoryLabel: 'Step-by-Step',
+    title: 'Explain a topic in simple words',
     prompt:
-      'Design clean Express + TypeScript error-handling middleware with typed error codes and request validation.',
+      'Explain a topic in simple words step by step, using a familiar everyday comparison.',
   },
   {
-    id: 'tech-react',
+    id: 'step-checklist',
     category: 'coding',
-    categoryLabel: 'Tech & Code',
-    title: 'Fix race conditions in async React',
+    categoryLabel: 'Step-by-Step',
+    title: 'Organize a weekly home checklist',
     prompt:
-      'Explain why race conditions happen in async React effects and show how AbortController prevents stale updates.',
+      'Create a calm, practical weekly home and errand checklist broken into 15-minute daily steps.',
   },
 ];
 

@@ -1,4 +1,5 @@
-// UI-level guest limit only. The browser counter can be reset or bypassed. Before public launch, enforce guest limits on the server, keyed to a server-side session, on every endpoint that calls a model.
+// UI-level guest limit only. The browser counter is bypassable (stored in localStorage) and only provides a client preview hint.
+// Server endpoints enforce Firebase ID token verification and per-IP/per-client rate and daily quota limits.
 
 import {
   DEFAULT_GEMINI_MODEL,
@@ -14,6 +15,8 @@ export const GUEST_BANNER_TEXT =
   "Guest mode: this chat isn't saved. Sign in to keep your history.";
 export const GUEST_LIMIT_REACHED_TEXT =
   "You've used today's free messages. Sign in to keep chatting.";
+export const GUEST_COUNTER_BYPASS_NOTE =
+  'This browser counter is stored on your device and can be reset (bypassable). AI model access requires Google sign-in and server rate limits.';
 
 const GUEST_USAGE_STORAGE_KEY = 'nextgen_guest_daily_usage_v1';
 const AUTH_ACTIVE_SESSION_KEY = 'nextgen_auth_session_active';
@@ -68,11 +71,6 @@ export function isGuestSessionActive(): boolean {
   try {
     if (window.sessionStorage.getItem(AUTH_ACTIVE_SESSION_KEY) === '1') {
       return false;
-    }
-    const rawGate = window.sessionStorage.getItem('nextgen_ui_gate_user');
-    if (rawGate) {
-      const parsed = JSON.parse(rawGate) as { email?: string; displayName?: string };
-      if (parsed.email && parsed.displayName) return false;
     }
   } catch {
     // Fall back to guest mode when session storage is unavailable or empty

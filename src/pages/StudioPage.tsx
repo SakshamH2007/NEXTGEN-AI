@@ -1016,19 +1016,37 @@ export function StudioPage() {
 
       const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
       const token = getVolatileSessionToken();
-      const params = new URLSearchParams({ voice: liveVoice });
-      if (token) params.set('sessionToken', token);
-      const ws = new WebSocket(`${protocol}//${window.location.host}/ws/live?${params.toString()}`);
+      const idToken = await (await import('../services/apiClient.ts')).getFirebaseIdToken();
+      if (!idToken) {
+        liveErrorRef.current = 'Sign in with Google to use Live Voice.';
+        setLiveError('Sign in with Google to use Live Voice.');
+        setLiveStatus('error');
+        stopLiveSession(true);
+        return;
+      }
+
+      const ws = new WebSocket(`${protocol}//${window.location.host}/ws/live`);
       liveWsRef.current = ws;
 
       ws.onopen = () => {
+        ws.send(
+          JSON.stringify({
+            type: 'auth',
+            idToken,
+            sessionToken: token,
+            voice: liveVoice,
+          })
+        );
+
         const capCtx = new AudioContext();
         liveAudioCtxRef.current = capCtx;
         const source = capCtx.createMediaStreamSource(micStream);
         const processor = capCtx.createScriptProcessor(4096, 1, 1);
 
         processor.onaudioprocess = (ev) => {
-          if (liveMicMutedRef.current || ws.readyState !== WebSocket.OPEN) return;
+          if (!liveReadyRef.current || liveMicMutedRef.current || ws.readyState !== WebSocket.OPEN) {
+            return;
+          }
           const floatData = ev.inputBuffer.getChannelData(0);
           const pcmBuffer = downsampleTo16kInt16(floatData, capCtx.sampleRate);
           ws.send(

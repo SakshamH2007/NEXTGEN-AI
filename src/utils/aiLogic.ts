@@ -420,7 +420,8 @@ export function redactSensitiveTokens(text: string): string {
     .replace(/AIza[0-9A-Za-z\-_]{20,}/g, '[REDACTED_API_KEY]')
     .replace(/sk-or-v1-[0-9A-Za-z\-_]{16,}/g, '[REDACTED_OPENROUTER_KEY]')
     .replace(/sk-[0-9A-Za-z\-_]{20,}/g, '[REDACTED_KEY]')
-    .replace(/Bearer\s+[0-9A-Za-z\-_.]{16,}/gi, 'Bearer [REDACTED_TOKEN]');
+    .replace(/Bearer\s+[0-9A-Za-z\-_.]{16,}/gi, 'Bearer [REDACTED_TOKEN]')
+    .replace(/\r?\n\s+at\s+[^\r\n]+/g, '');
 }
 
 function humanizeErrorText(rawMessage: string): string {
@@ -528,7 +529,24 @@ export function mapFriendlyChatError(err: unknown): string {
 
   const lower = raw.toLowerCase();
 
-  // 1. Rate limit
+  // 1. Auth required / expired Google session
+  if (
+    lower.includes('sign in with google') ||
+    lower.includes('sign-in session expired') ||
+    lower.includes('sign-in token')
+  ) {
+    return 'Sign in with Google to use AI models.';
+  }
+
+  // 2. Request size / validation / timeout
+  if (lower.includes('32 kb') || lower.includes('too large')) {
+    return 'Message exceeds the 32 KB limit. Shorten your prompt or start a new chat.';
+  }
+  if (lower.includes('timed out') || lower.includes('timeout')) {
+    return 'The AI request timed out. Please try again.';
+  }
+
+  // 3. Rate limit
   if (
     lower.includes('429') ||
     lower.includes('resource_exhausted') ||
@@ -542,7 +560,7 @@ export function mapFriendlyChatError(err: unknown): string {
     return 'Free message limit reached for now. Try again later.';
   }
 
-  // 2. Missing connection
+  // 4. Missing connection
   if (
     lower.includes('no model is connected') ||
     lower.includes('not connected') ||
@@ -569,7 +587,7 @@ export function mapFriendlyChatError(err: unknown): string {
     return 'No model is connected yet.';
   }
 
-  // 3. Anything else
+  // 5. Anything else
   return 'Something went wrong. Please try again.';
 }
 

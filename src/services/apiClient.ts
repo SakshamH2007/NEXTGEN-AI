@@ -10,6 +10,7 @@ import type {
   StudioHealthSummary,
   StudyFlashcard,
 } from '../shared/chatTypes.ts';
+import { auth } from '../lib/firebase.ts';
 import { parseJsonApiResponse } from '../utils/apiResponse.ts';
 
 // Strictly held in volatile JavaScript memory — never persisted to localStorage, sessionStorage, URLs, or Firestore.
@@ -19,12 +20,31 @@ export function getVolatileSessionToken(): string | null {
   return volatileSessionToken;
 }
 
+export async function getFirebaseIdToken(): Promise<string | null> {
+  if (!auth?.currentUser) return null;
+  try {
+    const token = await auth.currentUser.getIdToken();
+    return typeof token === 'string' && token.trim() ? token.trim() : null;
+  } catch {
+    return null;
+  }
+}
+
 function buildHeaders(extra?: Record<string, string>): Record<string, string> {
   const headers: Record<string, string> = {
     ...(extra ?? {}),
   };
   if (volatileSessionToken) {
     headers['x-nextgen-session'] = volatileSessionToken;
+  }
+  return headers;
+}
+
+async function buildAuthHeaders(extra?: Record<string, string>): Promise<Record<string, string>> {
+  const headers = buildHeaders(extra);
+  const idToken = await getFirebaseIdToken();
+  if (idToken) {
+    headers.Authorization = `Bearer ${idToken}`;
   }
   return headers;
 }
@@ -116,15 +136,12 @@ export async function fetchAvailableModels(provider?: ProviderId): Promise<{
 }> {
   const qs = provider ? `?provider=${encodeURIComponent(provider)}` : '';
   const res = await fetch(`/api/models${qs}`, {
-    headers: buildHeaders(),
+    headers: await buildAuthHeaders(),
   });
-  if (!res.ok) {
-    throw new Error('Failed to load AI model catalog.');
-  }
-  return (await res.json()) as {
+  return parseJsonApiResponse<{
     models: AIModel[];
     providers: AIProviderStatus[];
-  };
+  }>(res, 'Load AI models');
 }
 
 export async function verifyModelsAvailability(
@@ -137,16 +154,13 @@ export async function verifyModelsAvailability(
 }> {
   const res = await fetch('/api/models/verify', {
     method: 'POST',
-    headers: buildHeaders({ 'Content-Type': 'application/json' }),
+    headers: await buildAuthHeaders({ 'Content-Type': 'application/json' }),
     body: JSON.stringify({ provider, modelIds, allowPaidProbe }),
   });
-  if (!res.ok) {
-    throw new Error('Failed to verify AI model availability.');
-  }
-  return (await res.json()) as {
+  return parseJsonApiResponse<{
     models: AIModel[];
     providers: AIProviderStatus[];
-  };
+  }>(res, 'Verify AI models');
 }
 
 export async function generateConversationTitle(
@@ -155,13 +169,13 @@ export async function generateConversationTitle(
 ): Promise<{ title: string; source: 'ai' | 'fallback' }> {
   const res = await fetch('/api/titles/generate', {
     method: 'POST',
-    headers: buildHeaders({ 'Content-Type': 'application/json' }),
+    headers: await buildAuthHeaders({ 'Content-Type': 'application/json' }),
     body: JSON.stringify({ prompt: prompt.slice(0, 1500), provider }),
   });
-  if (!res.ok) {
-    throw new Error('Title generation request failed.');
-  }
-  return (await res.json()) as { title: string; source: 'ai' | 'fallback' };
+  return parseJsonApiResponse<{ title: string; source: 'ai' | 'fallback' }>(
+    res,
+    'Title generation'
+  );
 }
 
 export async function assistCanvasDocument(payload: {
@@ -178,7 +192,7 @@ export async function assistCanvasDocument(payload: {
 }> {
   const res = await fetch('/api/canvas/assist', {
     method: 'POST',
-    headers: buildHeaders({ 'Content-Type': 'application/json' }),
+    headers: await buildAuthHeaders({ 'Content-Type': 'application/json' }),
     body: JSON.stringify(payload),
   });
   const data = await parseJsonApiResponse<{
@@ -215,7 +229,7 @@ export async function uploadAndAnalyzeAttachment(file: File): Promise<Attachment
   const base64Data = await fileToBase64(file);
   const res = await fetch('/api/files/analyze', {
     method: 'POST',
-    headers: buildHeaders({ 'Content-Type': 'application/json' }),
+    headers: await buildAuthHeaders({ 'Content-Type': 'application/json' }),
     body: JSON.stringify({
       fileName: file.name,
       mimeType: file.type || 'application/octet-stream',
@@ -270,7 +284,7 @@ export async function runSingleChatTurn(payload: {
 }> {
   const res = await fetch('/api/chat', {
     method: 'POST',
-    headers: buildHeaders({ 'Content-Type': 'application/json' }),
+    headers: await buildAuthHeaders({ 'Content-Type': 'application/json' }),
     body: JSON.stringify({
       provider: payload.provider,
       modelId: payload.modelId,
@@ -308,7 +322,7 @@ export async function generateStudioImage(payload: {
 }> {
   const res = await fetch('/api/media/image', {
     method: 'POST',
-    headers: buildHeaders({ 'Content-Type': 'application/json' }),
+    headers: await buildAuthHeaders({ 'Content-Type': 'application/json' }),
     body: JSON.stringify(payload),
   });
   const data = await parseJsonApiResponse<{
@@ -340,7 +354,7 @@ export async function generateStudioMusic(payload: {
 }> {
   const res = await fetch('/api/media/music', {
     method: 'POST',
-    headers: buildHeaders({ 'Content-Type': 'application/json' }),
+    headers: await buildAuthHeaders({ 'Content-Type': 'application/json' }),
     body: JSON.stringify(payload),
   });
   const data = await parseJsonApiResponse<{
@@ -372,7 +386,7 @@ export async function generateStudioVideo(payload: {
 }> {
   const res = await fetch('/api/media/video', {
     method: 'POST',
-    headers: buildHeaders({ 'Content-Type': 'application/json' }),
+    headers: await buildAuthHeaders({ 'Content-Type': 'application/json' }),
     body: JSON.stringify(payload),
   });
   const data = await parseJsonApiResponse<{
@@ -399,7 +413,7 @@ export async function transcribeAudioBlob(
   const audioBase64 = await fileToBase64(blob);
   const res = await fetch('/api/audio/transcribe', {
     method: 'POST',
-    headers: buildHeaders({ 'Content-Type': 'application/json' }),
+    headers: await buildAuthHeaders({ 'Content-Type': 'application/json' }),
     body: JSON.stringify({
       audioBase64,
       mimeType: blob.type || 'audio/webm',
@@ -443,7 +457,7 @@ export async function streamChatCompletion(
 ): Promise<void> {
   const res = await fetch('/api/chat/stream', {
     method: 'POST',
-    headers: buildHeaders({ 'Content-Type': 'application/json' }),
+    headers: await buildAuthHeaders({ 'Content-Type': 'application/json' }),
     body: JSON.stringify(payload),
     signal,
   });
@@ -528,11 +542,11 @@ export async function streamChatCompletion(
 
 export async function fetchStudioHealth(forceRefresh = false): Promise<StudioHealthSummary> {
   const qs = forceRefresh ? '?refresh=1' : '';
-  const res = await fetch(`/api/studio/health${qs}`, { headers: buildHeaders() });
-  if (!res.ok) {
-    throw new Error('Unable to fetch Studio health status.');
-  }
-  return (await res.json()) as StudioHealthSummary;
+  const res = await fetch(`/api/studio/health${qs}`, {
+    headers: await buildAuthHeaders(),
+    cache: 'no-store',
+  });
+  return parseJsonApiResponse<StudioHealthSummary>(res, 'Studio health check');
 }
 
 export async function generateStudyDeckAI(payload: {
@@ -550,7 +564,7 @@ export async function generateStudyDeckAI(payload: {
 }> {
   const res = await fetch('/api/study/generate', {
     method: 'POST',
-    headers: buildHeaders({ 'Content-Type': 'application/json' }),
+    headers: await buildAuthHeaders({ 'Content-Type': 'application/json' }),
     body: JSON.stringify(payload),
   });
   const data = await parseJsonApiResponse<{

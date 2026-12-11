@@ -51,7 +51,7 @@ export function CanvasPage() {
   const handleCreateDoc = async () => {
     await createCanvasDoc({
       title: `Canvas Draft ${canvasDocs.length + 1}`,
-      content: '# Untitled Draft\n\nStart writing Markdown, technical specs, or code snippets here...\n',
+      content: '# Untitled Draft\n\nStart writing notes, outlines, letters, or everyday plans here...\n',
     });
   };
 
@@ -197,7 +197,7 @@ export function CanvasPage() {
             <EmptyStateCard
               icon={<FileCode2 className="w-6 h-6" />}
               title="Create or Open a Canvas Document"
-              description='Edit long-form drafts, structured Markdown notes, or code snippets side by side with AI polish tools — or send any AI Chat reply directly here with "Open in Canvas".'
+              description='Edit long-form drafts, letters, or structured notes side by side with AI polish tools — or send any AI Chat reply directly here with "Open in Canvas".'
               action={
                 <button
                   type="button"
@@ -261,7 +261,7 @@ export function CanvasPage() {
               type="text"
               value={customPrompt}
               onChange={(e) => setCustomPrompt(e.target.value)}
-              placeholder="Ask AI to transform this Canvas (e.g., 'Turn into a TypeScript checklist' or 'Make tone executive')..."
+              placeholder="Ask AI to transform this Canvas (e.g., 'Turn into a packing checklist' or 'Make tone warmer')..."
               className="flex-1 bg-transparent text-xs sm:text-sm text-[var(--ng-text)] placeholder:text-[var(--ng-text-soft)] focus:outline-none"
             />
             <button
@@ -281,7 +281,7 @@ export function CanvasPage() {
                   value={activeDoc.content}
                   onChange={(e) => void updateCanvasDoc(activeDoc.id, { content: e.target.value })}
                   aria-label="Canvas Markdown editor"
-                  placeholder="Write Markdown, structured notes, or code..."
+                  placeholder="Write notes, drafts, or outlines..."
                   className="flex-1 w-full resize-none bg-[var(--ng-bg)] p-4 sm:p-6 font-mono text-xs sm:text-sm text-[var(--ng-text)] leading-relaxed focus:outline-none ng-scrollbar"
                 />
               </div>

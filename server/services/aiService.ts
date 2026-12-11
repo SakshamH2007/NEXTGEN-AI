@@ -264,6 +264,7 @@ export async function runCanvasAssist(
     instruction?: string;
     provider?: ProviderId;
     modelId?: string;
+    signal?: AbortSignal;
   }
 ): Promise<AdapterGenerationResult & { provider: ProviderId; modelId: string }> {
   const geminiKey = resolveEffectiveApiKey('gemini', sessionToken).apiKey;
@@ -317,6 +318,7 @@ export async function runCanvasAssist(
         }\n\nDocument:\n${options.content}`,
       },
     ],
+    signal: options.signal,
   });
 
   return {
@@ -407,6 +409,7 @@ export async function generateStudyDeckWithAI(
     cardCount?: number;
     provider?: ProviderId;
     modelId?: string;
+    signal?: AbortSignal;
   }
 ): Promise<{
   title: string;
@@ -448,6 +451,7 @@ export async function generateStudyDeckWithAI(
         model: modelId,
         contents: promptBody,
         config: {
+          abortSignal: options.signal,
           systemInstruction:
             'You are NEXTGEN Study Architect. Generate accurate, concise flashcards. For every card, provide 4 distinct multiple-choice options in `choices` where one clearly matches `back` and 3 are plausible distractors.',
           responseMimeType: 'application/json',
@@ -477,7 +481,12 @@ export async function generateStudyDeckWithAI(
           },
         },
       });
-      const parsed = JSON.parse(response.text || '{}') as RawGeneratedStudyPayload;
+      let parsed: RawGeneratedStudyPayload;
+      try {
+        parsed = JSON.parse(response.text || '{}') as RawGeneratedStudyPayload;
+      } catch {
+        throw new Error('The AI model returned an invalid flashcard payload. Please try again.');
+      }
       return normalizeStudyDeckResponse(parsed, topicText, 'gemini', response.modelVersion || modelId);
     } catch (err) {
       throw mapGeminiError(err, modelId);
@@ -489,6 +498,7 @@ export async function generateStudyDeckWithAI(
   const result = await adapters.openrouter.generateText({
     modelId,
     apiKey,
+    signal: options.signal,
     systemPrompt:
       'Return strictly valid JSON matching {"title": string, "topic": string, "cards": [{"front": string, "back": string, "hint": string, "choices": string[]}]}. Include 4 choices per card with one matching `back`. No markdown fences or extra commentary.',
     messages: [{ role: 'user', content: promptBody }],
@@ -498,7 +508,12 @@ export async function generateStudyDeckWithAI(
     .trim()
     .replace(/^```(?:json)?\s*/i, '')
     .replace(/\s*```$/i, '');
-  const parsed = JSON.parse(stripped) as RawGeneratedStudyPayload;
+  let parsed: RawGeneratedStudyPayload;
+  try {
+    parsed = JSON.parse(stripped) as RawGeneratedStudyPayload;
+  } catch {
+    throw new Error('The AI model returned an invalid flashcard payload. Please try again.');
+  }
   return normalizeStudyDeckResponse(
     parsed,
     topicText,

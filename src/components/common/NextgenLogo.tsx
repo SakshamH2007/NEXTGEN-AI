@@ -50,19 +50,22 @@ export const NextgenLogo = memo(function NextgenLogo({
       });
   }, [isOffline]);
 
-  const useFallbackSvg = imgFailed || (isOffline && !cachedLogoUrl);
+  const useFallbackSvg = imgFailed;
   const animated = intensity !== 'idle';
   const showParticles = intensity === 'thinking' || intensity === 'hero';
-  const outerPad = intensity === 'hero' ? 10 : intensity === 'thinking' ? 6 : intensity === 'subtle' ? 4 : 0;
+  const outerPad = intensity === 'hero' ? 10 : intensity === 'thinking' ? 6 : intensity === 'subtle' ? 5 : 0;
   const totalSize = size + outerPad * 2;
 
   return (
-    <div className="inline-flex items-center gap-2.5 select-none">
+    <div
+      data-testid="nextgen-logo"
+      className="inline-flex items-center gap-2 sm:gap-2.5 select-none min-w-0 shrink-0"
+    >
       <div
         className="relative inline-flex items-center justify-center shrink-0"
         style={{ width: totalSize, height: totalSize }}
       >
-        {/* Soft ambient aura glow */}
+        {/* Soft ambient aura glow (never alters the original logo asset) */}
         {animated && (
           <span
             aria-hidden="true"
@@ -70,11 +73,11 @@ export const NextgenLogo = memo(function NextgenLogo({
             style={{
               background:
                 intensity === 'hero'
-                  ? 'radial-gradient(circle, rgba(124,58,237,0.42) 0%, rgba(34,211,238,0.22) 48%, transparent 74%)'
+                  ? 'radial-gradient(circle, rgba(34,211,238,0.28) 0%, rgba(124,58,237,0.22) 48%, transparent 74%)'
                   : intensity === 'thinking'
-                    ? 'radial-gradient(circle, rgba(124,58,237,0.36) 0%, rgba(56,189,248,0.22) 55%, transparent 75%)'
-                    : 'radial-gradient(circle, rgba(124,58,237,0.24) 0%, rgba(34,211,238,0.12) 60%, transparent 75%)',
-              filter: 'blur(4px)',
+                    ? 'radial-gradient(circle, rgba(124,58,237,0.34) 0%, rgba(56,189,248,0.22) 55%, transparent 75%)'
+                    : 'radial-gradient(circle, rgba(34,211,238,0.2) 0%, rgba(124,58,237,0.14) 58%, transparent 75%)',
+              filter: 'blur(5px)',
             }}
           />
         )}
@@ -85,7 +88,11 @@ export const NextgenLogo = memo(function NextgenLogo({
             aria-hidden="true"
             viewBox="0 0 100 100"
             className={`absolute inset-0 w-full h-full pointer-events-none ${
-              intensity === 'thinking' ? 'ng-orbit-cw-fast' : 'ng-orbit-cw'
+              intensity === 'thinking'
+                ? 'ng-orbit-cw-fast'
+                : intensity === 'subtle'
+                  ? 'ng-orbit-cw-gentle'
+                  : 'ng-orbit-cw'
             }`}
           >
             <defs>
@@ -101,13 +108,13 @@ export const NextgenLogo = memo(function NextgenLogo({
               r="45"
               fill="none"
               stroke={`url(#${orbitGradId})`}
-              strokeWidth={intensity === 'hero' ? '3.2' : '3.5'}
+              strokeWidth={intensity === 'hero' ? '2.8' : intensity === 'subtle' ? '2.4' : '3.5'}
               strokeLinecap="round"
               strokeDasharray={intensity === 'thinking' ? '72 48 28 48' : '115 80'}
-              opacity={intensity === 'subtle' ? '0.68' : '0.92'}
+              opacity={intensity === 'subtle' ? '0.62' : '0.88'}
             />
             {showParticles && (
-              <circle cx="50" cy="5" r="3.6" fill="#22D3EE" />
+              <circle cx="50" cy="5" r="3.4" fill="#22D3EE" />
             )}
           </svg>
         )}
@@ -125,17 +132,17 @@ export const NextgenLogo = memo(function NextgenLogo({
               r="39"
               fill="none"
               stroke="#A855F7"
-              strokeWidth="1.8"
+              strokeWidth="1.6"
               strokeLinecap="round"
               strokeDasharray="34 86 24 86"
-              opacity="0.72"
+              opacity="0.65"
             />
-            <circle cx="89" cy="50" r="2.8" fill="#818CF8" className="ng-particle-spark" />
-            <circle cx="11" cy="50" r="2.4" fill="#22D3EE" className="ng-particle-spark" />
+            <circle cx="89" cy="50" r="2.6" fill="#818CF8" className="ng-particle-spark" />
+            <circle cx="11" cy="50" r="2.2" fill="#22D3EE" className="ng-particle-spark" />
           </svg>
         )}
 
-        {/* Original NEXTGEN PNG Foundation (cached in memory for offline use) */}
+        {/* Original NEXTGEN PNG Foundation (untouched, uncropped, cached for offline use) */}
         {!useFallbackSvg ? (
           <img
             src={logoSrc}
@@ -145,7 +152,7 @@ export const NextgenLogo = memo(function NextgenLogo({
             referrerPolicy="no-referrer"
             onError={() => setImgFailed(true)}
             style={{ width: size, height: size }}
-            className="relative z-10 shrink-0 rounded-xl object-cover border border-[var(--ng-border-strong)] bg-[var(--ng-surface-2)] shadow-xs"
+            className="relative z-10 block shrink-0 rounded-xl object-contain border border-[var(--ng-border-strong)] bg-[#060914] shadow-xs"
           />
         ) : (
           <svg

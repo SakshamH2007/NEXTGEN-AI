@@ -329,7 +329,7 @@ export function StudyDecksPage() {
                 type="text"
                 value={newDeckTitle}
                 onChange={(e) => setNewDeckTitle(e.target.value)}
-                placeholder="Deck title (e.g., Distributed Systems Basics)"
+                placeholder="Deck title (e.g., Spanish Travel Phrases)"
                 aria-label="New deck title"
                 className="h-10 px-3 rounded-xl border border-[var(--ng-border)] bg-[var(--ng-bg-elevated)] text-sm text-[var(--ng-text)] focus:outline-none focus:border-[var(--ng-border-strong)]"
               />
@@ -401,7 +401,7 @@ export function StudyDecksPage() {
                 rows={3}
                 value={aiTopic}
                 onChange={(e) => setAiTopic(e.target.value)}
-                placeholder="Enter a topic or paste study notes (e.g., React Server Components, Organic Chemistry Functional Groups)..."
+                placeholder="Enter a topic or paste study notes (e.g., World Capitals, Everyday Spanish Vocabulary)..."
                 aria-label="Study topic or notes"
                 className="w-full rounded-xl border border-[var(--ng-border)] bg-[var(--ng-bg-elevated)] p-3 text-sm text-[var(--ng-text)] focus:outline-none focus:border-[var(--ng-border-strong)]"
               />
