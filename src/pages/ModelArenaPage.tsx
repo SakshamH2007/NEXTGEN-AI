@@ -72,7 +72,7 @@ export function ModelArenaPage() {
     openSettingsTab,
     addToast,
   } = useWorkspace();
-  const { isOffline, reportRequestFailure } = useConnectivity();
+  const { isOffline, isNetworkOffline, httpStatus, reportRequestFailure } = useConnectivity();
 
   const readyModels = useMemo(
     () =>
@@ -304,7 +304,14 @@ export function ModelArenaPage() {
     const trimmed = promptInput.trim();
     if (!trimmed || anyStreaming) return;
     if (isOffline) {
-      addToast('error', 'Connect to the internet to run live side-by-side comparisons.');
+      addToast(
+        'error',
+        isNetworkOffline
+          ? 'Connect to the internet to run live side-by-side comparisons.'
+          : httpStatus != null
+            ? `Cannot reach the server (HTTP ${httpStatus}).`
+            : 'Cannot reach the server.'
+      );
       return;
     }
     if (!leftModel || !rightModel) {

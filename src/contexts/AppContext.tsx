@@ -487,7 +487,13 @@ function triggerTextFileDownload(fileName: string, content: string, mimeType: st
 export function AppProvider({ children }: { children: React.ReactNode }) {
   const { user } = useAuth();
   const { theme, setTheme } = useTheme();
-  const { isOffline, reportRequestFailure } = useConnectivity();
+  const {
+    isOffline,
+    isNetworkOffline,
+    backendReachable,
+    httpStatus,
+    reportRequestFailure,
+  } = useConnectivity();
 
   const [section, setSection] = useState<AppSection>(() => {
     if (typeof window !== 'undefined') {
@@ -602,7 +608,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const refreshStudioHealth = useCallback(
     async (forceRefresh = false) => {
-      if (isOffline) {
+      if (isOffline || !backendReachable) {
         return;
       }
       setStudioHealthLoading(true);
@@ -624,7 +630,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         setStudioHealthLoading(false);
       }
     },
-    [isOffline, reportRequestFailure]
+    [backendReachable, isOffline, reportRequestFailure]
   );
 
   useEffect(() => {
@@ -2542,7 +2548,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       if (isStreamingRef.current) return { ok: false };
 
       if (isOffline) {
-        const msg = 'Connect to the internet to send messages.';
+        const msg = isNetworkOffline
+          ? 'Connect to the internet to send messages.'
+          : httpStatus != null
+            ? `Cannot reach the server (HTTP ${httpStatus}).`
+            : 'Cannot reach the server.';
         addToast('error', msg);
         return { ok: false, connectivityError: true, error: msg };
       }

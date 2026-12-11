@@ -189,6 +189,7 @@ interface MessageBubbleProps {
   activityState?: LiveActivityState;
   animateEntrance?: boolean;
   isOffline: boolean;
+  isNetworkOffline: boolean;
   checkingConnection: boolean;
   isCopied: boolean;
   isEditing: boolean;
@@ -225,6 +226,7 @@ const MessageBubble = memo(function MessageBubble({
   activityState,
   animateEntrance = false,
   isOffline,
+  isNetworkOffline,
   checkingConnection,
   isCopied,
   isEditing,
@@ -401,7 +403,11 @@ const MessageBubble = memo(function MessageBubble({
             <div className="space-y-2 flex-1">
               <div className="space-y-0.5">
                 <p className="font-semibold text-[var(--ng-danger)]">
-                  {isOffline ? 'Offline — Request Not Sent' : 'Request Failed'}
+                  {isOffline
+                    ? isNetworkOffline
+                      ? 'Offline — Request Not Sent'
+                      : 'Cannot reach the server'
+                    : 'Request Failed'}
                 </p>
                 <p className="text-[var(--ng-text-muted)]" data-testid="chat-error-message">
                   {mapFriendlyChatError(msg.error)}
@@ -925,7 +931,12 @@ export const MessageList = memo(function MessageList({
     addToast,
   } = useWorkspace();
   const { isGuest, openSignInModal } = useAuth();
-  const { isOffline, isChecking: checkingConnection, retryConnection } = useConnectivity();
+  const {
+    isOffline,
+    isNetworkOffline,
+    isChecking: checkingConnection,
+    retryConnection,
+  } = useConnectivity();
 
   const tts = useSpeechSynthesis(() => {
     addToast('info', 'Speech synthesis is unavailable in this browser.');
@@ -1136,7 +1147,12 @@ export const MessageList = memo(function MessageList({
   const handleCreateStudyDeck = useCallback(
     (msg: ChatMessage) => {
       if (isOffline) {
-        addToast('info', 'Connect to the internet to generate AI flashcards, or create one offline in Study Decks.');
+        addToast(
+          'info',
+          isNetworkOffline
+            ? 'Connect to the internet to generate AI flashcards, or create one offline in Study Decks.'
+            : 'Cannot reach the server right now. Check connection or retry.'
+        );
         return;
       }
       addToast('info', 'Generating flashcards from this conversation...');
@@ -1144,7 +1160,7 @@ export const MessageList = memo(function MessageList({
         addToast('error', err instanceof Error ? err.message : 'Unable to generate study deck.');
       });
     },
-    [isOffline, createStudyDeckFromConversation, addToast]
+    [isNetworkOffline, isOffline, createStudyDeckFromConversation, addToast]
   );
 
   const handleRetryConnection = useCallback(() => {
@@ -1181,6 +1197,7 @@ export const MessageList = memo(function MessageList({
                 activityState={activityState}
                 animateEntrance={animateEntrance}
                 isOffline={isOffline}
+                isNetworkOffline={isNetworkOffline}
                 checkingConnection={checkingConnection}
                 isCopied={copiedId === msg.id}
                 isEditing={isEditing}

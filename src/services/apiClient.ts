@@ -107,6 +107,9 @@ export async function validateAndConnectProviderKey(
   if (data.sessionToken) {
     volatileSessionToken = data.sessionToken;
   }
+  if (data.valid && typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent('nextgen-status-refresh'));
+  }
 
   return {
     valid: Boolean(data.valid),
@@ -127,6 +130,9 @@ export async function disconnectProviderSessionKey(
     throw new Error('Unable to disconnect provider key.');
   }
   const data = (await res.json()) as { providers: AIProviderStatus[] };
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent('nextgen-status-refresh'));
+  }
   return data.providers;
 }
 

@@ -190,10 +190,10 @@ export function BrandIntroOverlay({
             }}
           />
 
-          {/* Step 3b (0.6s - 1.2s): Dark rounded-square logo container scaling 0.85 -> 1 with untouched original PNG */}
+          {/* Step 3b (0.6s - 1.2s): Untouched original logo scaling 0.85 -> 1 with glow layer behind it */}
           <div
             data-testid="splash-logo-container"
-            className={`relative z-10 w-[clamp(96px,27vw,120px)] h-[clamp(96px,27vw,120px)] rounded-2xl border border-white/10 bg-[#060914] p-0.5 flex items-center justify-center shadow-lg ${
+            className={`relative z-10 w-[clamp(96px,27vw,120px)] h-[clamp(96px,27vw,120px)] flex items-center justify-center ${
               reducedMotion ? 'opacity-100' : 'ng-splash-logo'
             }`}
           >

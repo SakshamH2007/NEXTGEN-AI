@@ -1,7 +1,7 @@
 import { memo, useEffect, useId, useState } from 'react';
 import { useConnectivity } from '../../contexts/ConnectivityContext.tsx';
 
-const ORIGINAL_LOGO_SRC = '/assets/aistudio/NEXTGEN-original-logo_2__3103891d.png';
+const ORIGINAL_LOGO_SRC = '/nextgen-logo-rounded-272.png';
 let cachedLogoUrl: string | null = null;
 let logoPreloadStarted = false;
 
@@ -152,7 +152,7 @@ export const NextgenLogo = memo(function NextgenLogo({
             referrerPolicy="no-referrer"
             onError={() => setImgFailed(true)}
             style={{ width: size, height: size }}
-            className="relative z-10 block shrink-0 rounded-xl object-contain border border-[var(--ng-border-strong)] bg-[#060914] shadow-xs"
+            className="relative z-10 block shrink-0 object-contain"
           />
         ) : (
           <svg

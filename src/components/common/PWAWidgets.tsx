@@ -27,7 +27,10 @@ export function PWAInstallButton({ compact = false }: { compact?: boolean }) {
 export function OfflineIndicator() {
   const {
     isOffline,
-    status,
+    isNetworkOffline,
+    isServerUnreachable,
+    httpStatus,
+    serverKeyMissing,
     isChecking,
     justRestored,
     lastErrorReason,
@@ -36,7 +39,7 @@ export function OfflineIndicator() {
   } = useConnectivity();
   const { setSection, enterWorkspace } = useWorkspace();
 
-  if (justRestored && !isOffline) {
+  if (justRestored && !isOffline && !serverKeyMissing) {
     return (
       <div
         role="status"
@@ -59,7 +62,7 @@ export function OfflineIndicator() {
 
   if (!isOffline) return null;
 
-  const isBackendOnlyIssue = status === 'backend-unreachable';
+  const isBackendOnlyIssue = isServerUnreachable && !isNetworkOffline;
 
   return (
     <div
@@ -86,11 +89,13 @@ export function OfflineIndicator() {
         </span>
         <div className="min-w-0">
           <p className="font-semibold text-[var(--ng-text)]">
-            {isBackendOnlyIssue ? 'Cannot reach NEXTGEN server' : "You're currently offline"}
+            {isBackendOnlyIssue ? 'Cannot reach the server' : 'Connect to the internet'}
           </p>
           <p className="text-[11px] text-[var(--ng-text-muted)]">
             {isBackendOnlyIssue
-              ? lastErrorReason || 'Retrying connection automatically. Click Retry Connection to check now.'
+              ? httpStatus != null
+                ? `HTTP ${httpStatus} — Click Retry Connection to check again.`
+                : lastErrorReason || 'Click Retry Connection to check again.'
               : 'Connect to the internet to enable AI chat and online features.'}
           </p>
         </div>

@@ -433,12 +433,14 @@ test('networkLogic classifies offline, timeout, network, HTML fallback, and prov
   assert.equal(htmlProbe.statusKind, 'backend-html');
 
   const failProbe = await probeBackendHealth(
-    async () => new Response('Server error', { status: 500 }),
+    async () => new Response('Server error', { status: 404 }),
     1000,
     true
   );
   assert.equal(failProbe.reachable, false);
   assert.equal(failProbe.statusKind, 'backend-error');
+  assert.equal(failProbe.httpStatus, 404);
+  assert.equal(failProbe.reason, 'HTTP 404');
 
   // Offline capability checks
   assert.equal(getOfflineCapabilityInfo('tic-tac-toe').offlineCapable, true);
@@ -446,11 +448,15 @@ test('networkLogic classifies offline, timeout, network, HTML fallback, and prov
   assert.equal(getOfflineCapabilityInfo('chat').offlineCapable, false);
 
   // Derived connection summary checks
-  const { deriveConnectionSummary } = await import('../src/utils/networkLogic.ts');
+  const {
+    deriveConnectionSummary,
+    getNextAutoRetryDelayMs,
+    probeServerStatus,
+  } = await import('../src/utils/networkLogic.ts');
   const checkingSummary = deriveConnectionSummary({
     browserOnline: true,
-    backendReachable: true,
-    connectivityStatus: 'online',
+    backendReachable: false,
+    connectivityStatus: 'checking',
     isChecking: true,
     hasCheckedOnce: false,
     studioOverall: null,
@@ -467,6 +473,7 @@ test('networkLogic classifies offline, timeout, network, HTML fallback, and prov
   });
   assert.equal(offlineSummary.tone, 'offline');
   assert.equal(offlineSummary.compactLabel, 'Offline');
+  assert.equal(offlineSummary.headline, 'Connect to the internet');
 
   const unreachableSummary = deriveConnectionSummary({
     browserOnline: true,
@@ -474,11 +481,24 @@ test('networkLogic classifies offline, timeout, network, HTML fallback, and prov
     connectivityStatus: 'backend-unreachable',
     isChecking: false,
     hasCheckedOnce: true,
-    lastErrorReason: 'Server timed out',
+    httpStatus: 404,
+    lastErrorReason: 'HTTP 404',
   });
   assert.equal(unreachableSummary.tone, 'warning');
   assert.equal(unreachableSummary.desktopLabel, 'Server issue');
-  assert.equal(unreachableSummary.detail, 'Server timed out');
+  assert.equal(unreachableSummary.headline, 'Cannot reach the server');
+  assert.equal(unreachableSummary.detail, 'HTTP 404');
+
+  const missingKeySummary = deriveConnectionSummary({
+    browserOnline: true,
+    backendReachable: true,
+    connectivityStatus: 'online',
+    isChecking: false,
+    hasCheckedOnce: true,
+    serverKeyMissing: true,
+  });
+  assert.equal(missingKeySummary.tone, 'warning');
+  assert.equal(missingKeySummary.headline, 'No model key is set on the server');
 
   const onlinePartialSummary = deriveConnectionSummary({
     browserOnline: true,
@@ -486,11 +506,43 @@ test('networkLogic classifies offline, timeout, network, HTML fallback, and prov
     connectivityStatus: 'online',
     isChecking: false,
     hasCheckedOnce: true,
+    serverKeyMissing: false,
     studioOverall: 'degraded',
   });
   assert.equal(onlinePartialSummary.tone, 'online');
   assert.equal(onlinePartialSummary.desktopLabel, 'Connected');
   assert.equal(onlinePartialSummary.studioLabel, 'Partial');
+
+  // Bounded growing-delay retry sequence stops after 3 automatic retries
+  assert.equal(getNextAutoRetryDelayMs(0), 2000);
+  assert.equal(getNextAutoRetryDelayMs(1), 5000);
+  assert.equal(getNextAutoRetryDelayMs(2), 10000);
+  assert.equal(getNextAutoRetryDelayMs(3), null);
+
+  // /api/status probe validation
+  const validStatus = await probeServerStatus(async () =>
+    new Response(
+      JSON.stringify({
+        ok: true,
+        geminiKeySet: false,
+        openrouterKeySet: false,
+        modelKeySet: false,
+        freeModels: ['gemini-4-hydrogen', 'gemini-3.1-flash-lite', 'openrouter/free'],
+      }),
+      { status: 200, headers: { 'content-type': 'application/json' } }
+    )
+  );
+  assert.deepEqual(validStatus, {
+    ok: true,
+    geminiKeySet: false,
+    openrouterKeySet: false,
+    modelKeySet: false,
+    freeModels: ['gemini-4-hydrogen', 'gemini-3.1-flash-lite', 'openrouter/free'],
+  });
+  const htmlStatus = await probeServerStatus(async () =>
+    new Response('<!doctype html>', { status: 200, headers: { 'content-type': 'text/html' } })
+  );
+  assert.equal(htmlStatus, null);
 
   // Creative studio prompt builder
   const creativePrompt = buildCreativeStudioPrompt({
@@ -521,7 +573,7 @@ test('introLogic defines 2.5s code-built splash, 8 sparks, reduced-motion 0.8s t
     shouldPlayBrandIntro,
   } = await import('../src/utils/introLogic.ts');
 
-  assert.equal(ORIGINAL_LOGO_SRC, '/assets/aistudio/NEXTGEN-original-logo_2__3103891d.png');
+  assert.equal(ORIGINAL_LOGO_SRC, '/nextgen-logo-rounded-272.png');
   assert.equal(SPLASH_TOTAL_DURATION_MS, 2500);
   assert.equal(SPLASH_FADE_START_MS, 2000);
   assert.equal(SPLASH_FADE_DURATION_MS, 500);
@@ -932,4 +984,23 @@ test('guestMode enforces 5-message daily quota, local-date reset, and locked fea
   assert.equal(isGuestModelAllowed('gemini', 'gemini-4-hydrogen'), true);
   assert.equal(isGuestModelAllowed('gemini', 'gemini-2.5-pro'), false);
   assert.equal(isGuestModelAllowed('openrouter', 'openai/gpt-4o'), false);
+});
+
+test('getPublicServerStatus returns only booleans and verified free model IDs without leaking keys', async () => {
+  const { getPublicServerStatus } = await import('../server/services/aiService.ts');
+  const snapshot = getPublicServerStatus(null);
+  assert.equal(snapshot.ok, true);
+  assert.equal(typeof snapshot.geminiKeySet, 'boolean');
+  assert.equal(typeof snapshot.openrouterKeySet, 'boolean');
+  assert.equal(typeof snapshot.modelKeySet, 'boolean');
+  assert.ok(Array.isArray(snapshot.freeModels));
+  assert.ok(snapshot.freeModels.includes('gemini-4-hydrogen'));
+  assert.ok(snapshot.freeModels.includes('openrouter/free'));
+  const serialized = JSON.stringify(snapshot);
+  assert.equal(serialized.includes('AIza'), false);
+  assert.equal(serialized.includes('sk-or'), false);
+  assert.deepEqual(
+    Object.keys(snapshot).sort(),
+    ['freeModels', 'geminiKeySet', 'modelKeySet', 'ok', 'openrouterKeySet']
+  );
 });

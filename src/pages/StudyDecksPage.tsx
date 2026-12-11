@@ -50,7 +50,7 @@ export function StudyDecksPage() {
     conversations,
     addToast,
   } = useWorkspace();
-  const { isOffline } = useConnectivity();
+  const { isOffline, isNetworkOffline, httpStatus } = useConnectivity();
 
   const [mode, setMode] = useState<StudyMode>('flip');
   const [aiDrawerOpen, setAiDrawerOpen] = useState(false);
@@ -148,7 +148,14 @@ export function StudyDecksPage() {
     e.preventDefault();
     if (aiGenerating) return;
     if (isOffline) {
-      addToast('error', 'AI deck generation requires an internet connection.');
+      addToast(
+        'error',
+        isNetworkOffline
+          ? 'AI deck generation requires an internet connection.'
+          : httpStatus != null
+            ? `Cannot reach the server (HTTP ${httpStatus}).`
+            : 'Cannot reach the server.'
+      );
       return;
     }
 
@@ -303,7 +310,7 @@ export function StudyDecksPage() {
       {isOffline && (
         <InlineBanner
           tone="info"
-          title="Offline Study Ready"
+          title={isNetworkOffline ? 'Offline Study Ready' : 'Server Unreachable · Local Study Ready'}
           message="All saved decks, Flip Card spaced repetition, Quiz Mode, and manual card editing work completely offline."
         />
       )}

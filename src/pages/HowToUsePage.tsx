@@ -147,7 +147,7 @@ export function HowToUsePage() {
   const { setSection, setComposerDraft, openSettingsTab, models, providers, reduceMotionActive } =
     useApp();
   const { user, gateUser, isGuest, firebaseReady, openSignInModal } = useAuth();
-  const { isOffline } = useConnectivity();
+  const { isOffline, isNetworkOffline } = useConnectivity();
   const [missingSlugs, setMissingSlugs] = useState<Record<string, boolean>>({});
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
   const triggerRefs = useRef<Record<string, HTMLButtonElement | null>>({});
@@ -274,8 +274,10 @@ export function HowToUsePage() {
     [availableModels.length, isOffline]
   );
 
+  const offlineLabel = isNetworkOffline ? 'Offline' : 'Server unreachable';
+
   const chatStatus: { label: string; tone: FeatureAvailabilityTone } = isOffline
-    ? { label: 'Offline', tone: 'needs-model' }
+    ? { label: offlineLabel, tone: 'needs-model' }
     : hasConnectedProvider
       ? { label: 'Ready', tone: 'ready' }
       : { label: 'Needs a connected model', tone: 'needs-model' };
@@ -308,7 +310,7 @@ export function HowToUsePage() {
       targetSection: 'model-arena',
       actionLabel: 'Open Model Arena',
       statusLabel: isOffline
-        ? 'Offline'
+        ? offlineLabel
         : hasMultiModelArena
           ? 'Ready'
           : 'Needs 2 connected models',
@@ -428,7 +430,7 @@ export function HowToUsePage() {
       targetSection: 'chat',
       actionLabel: 'Open Chat Composer',
       prefillChat: true,
-      statusLabel: isOffline ? 'Offline' : hasVisionModel ? 'Ready' : 'Needs a vision model',
+      statusLabel: isOffline ? offlineLabel : hasVisionModel ? 'Ready' : 'Needs a vision model',
       statusTone: hasVisionModel ? 'ready' : 'needs-model',
       screenshotSlug: 'image-understanding',
     },
@@ -445,7 +447,7 @@ export function HowToUsePage() {
       actionLabel: 'Open Chat Composer',
       prefillChat: true,
       statusLabel: isOffline
-        ? 'Offline'
+        ? offlineLabel
         : hasDocumentModel
           ? 'Ready'
           : 'Needs a connected model',

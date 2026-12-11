@@ -158,8 +158,8 @@ export function SignInGate() {
         {/* Header */}
         <div className="flex items-start justify-between gap-3">
           <div className="flex flex-col items-center sm:items-start text-center sm:text-left w-full space-y-2">
-            <div className="w-12 h-12 rounded-2xl bg-[var(--ng-accent-soft)] border border-[var(--ng-border-strong)] flex items-center justify-center text-[var(--ng-cyan)] shadow-inner">
-              <NextgenLogo size={30} showWordmark={false} />
+            <div className="w-12 h-12 flex items-center justify-center">
+              <NextgenLogo size={36} showWordmark={false} />
             </div>
             <div className="space-y-1 w-full">
               <h2

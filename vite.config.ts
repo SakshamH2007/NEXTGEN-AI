@@ -16,11 +16,11 @@ export default defineConfig(() => {
           enabled: true,
         },
         includeAssets: [
-          'icon.svg',
-          'apple-touch-icon.png',
-          'pwa-192x192.png',
-          'pwa-512x512.png',
-          'pwa-maskable-512x512.png',
+          'nextgen-logo-rounded-272.png',
+          'apple-touch-icon-180.png',
+          'icon-192.png',
+          'icon-512.png',
+          'icon-maskable-512.png',
           'assets/aistudio/nextgen-brand-intro.mp4',
           'assets/aistudio/nextgen-energy-orb.mp4',
         ],
@@ -38,17 +38,19 @@ export default defineConfig(() => {
           scope: '/',
           icons: [
             {
-              src: '/pwa-192x192.png',
+              src: '/icon-192.png?v=2',
               sizes: '192x192',
               type: 'image/png',
+              purpose: 'any',
             },
             {
-              src: '/pwa-512x512.png',
+              src: '/icon-512.png?v=2',
               sizes: '512x512',
               type: 'image/png',
+              purpose: 'any',
             },
             {
-              src: '/pwa-maskable-512x512.png',
+              src: '/icon-maskable-512.png?v=2',
               sizes: '512x512',
               type: 'image/png',
               purpose: 'maskable',
@@ -56,6 +58,7 @@ export default defineConfig(() => {
           ],
         },
         workbox: {
+          cacheId: 'nextgen-pwa-v2',
           maximumFileSizeToCacheInBytes: 8 * 1024 * 1024,
           navigateFallback: '/index.html',
           navigateFallbackDenylist: [/^\/api\//, /^\/ws\//],

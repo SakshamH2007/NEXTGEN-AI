@@ -31,6 +31,8 @@ export function WelcomePage() {
     browserOnline,
     backendReachable,
     status: connectivityStatus,
+    httpStatus,
+    serverKeyMissing,
     isOffline,
     isChecking,
     hasCheckedOnce,
@@ -52,6 +54,8 @@ export function WelcomePage() {
     connectivityStatus,
     isChecking,
     hasCheckedOnce,
+    httpStatus,
+    serverKeyMissing,
     studioOverall: studioHealth?.overall ?? null,
     studioHealthLoading,
     lastErrorReason,
@@ -240,36 +244,48 @@ export function WelcomePage() {
                   <p className="font-semibold text-[var(--ng-text)]">Google Gemini</p>
                   <p
                     className={`mt-0.5 text-[11px] ${
-                      isOffline
-                        ? 'text-[var(--ng-danger)]'
-                        : geminiStatus?.available
-                          ? 'text-[var(--ng-success)]'
-                          : 'text-[var(--ng-text-soft)]'
+                      !hasCheckedOnce && isChecking
+                        ? 'text-[var(--ng-cyan)]'
+                        : isOffline
+                          ? 'text-[var(--ng-danger)]'
+                          : geminiStatus?.available
+                            ? 'text-[var(--ng-success)]'
+                            : 'text-[var(--ng-text-soft)]'
                     }`}
                   >
-                    {isOffline
-                      ? 'Offline'
-                      : geminiStatus?.available
-                        ? 'Connected & Ready'
-                        : 'Session key optional'}
+                    {!hasCheckedOnce && isChecking
+                      ? 'Checking...'
+                      : isOffline
+                        ? browserOnline
+                          ? 'Server unreachable'
+                          : 'Offline'
+                        : geminiStatus?.available
+                          ? 'Connected & Ready'
+                          : 'Session key optional'}
                   </p>
                 </div>
                 <div className="rounded-xl border border-[var(--ng-border)] bg-[var(--ng-bg-elevated)] p-2.5">
                   <p className="font-semibold text-[var(--ng-text)]">OpenRouter</p>
                   <p
                     className={`mt-0.5 text-[11px] ${
-                      isOffline
-                        ? 'text-[var(--ng-danger)]'
-                        : openrouterStatus?.available
-                          ? 'text-[var(--ng-success)]'
-                          : 'text-[var(--ng-text-soft)]'
+                      !hasCheckedOnce && isChecking
+                        ? 'text-[var(--ng-cyan)]'
+                        : isOffline
+                          ? 'text-[var(--ng-danger)]'
+                          : openrouterStatus?.available
+                            ? 'text-[var(--ng-success)]'
+                            : 'text-[var(--ng-text-soft)]'
                     }`}
                   >
-                    {isOffline
-                      ? 'Offline'
-                      : openrouterStatus?.available
-                        ? 'Connected & Ready'
-                        : 'Connect for free router'}
+                    {!hasCheckedOnce && isChecking
+                      ? 'Checking...'
+                      : isOffline
+                        ? browserOnline
+                          ? 'Server unreachable'
+                          : 'Offline'
+                        : openrouterStatus?.available
+                          ? 'Connected & Ready'
+                          : 'Connect for free router'}
                   </p>
                 </div>
               </div>

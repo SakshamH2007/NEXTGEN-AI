@@ -238,8 +238,15 @@ export function StudioPage() {
     openInCanvas,
     addToast,
   } = useApp();
-  const { isOffline, isChecking: checkingConnection, retryConnection, reportRequestFailure } =
-    useConnectivity();
+  const {
+    isOffline,
+    isNetworkOffline,
+    httpStatus,
+    serverKeyMissing,
+    isChecking: checkingConnection,
+    retryConnection,
+    reportRequestFailure,
+  } = useConnectivity();
 
   const [tab, setTab] = useState<StudioTab>('creative');
 
@@ -588,7 +595,11 @@ export function StudioPage() {
 
     if (isOffline) {
       setCreativeError(
-        'Connect to the internet to generate AI creative content. Existing drafts in the output box remain editable offline.'
+        isNetworkOffline
+          ? 'Connect to the internet to generate AI creative content. Existing drafts in the output box remain editable offline.'
+          : httpStatus != null
+            ? `Cannot reach the server (HTTP ${httpStatus}).`
+            : 'Cannot reach the server.'
       );
       return;
     }
@@ -790,7 +801,13 @@ export function StudioPage() {
     e.preventDefault();
     if (!imgPrompt.trim() || imgLoading) return;
     if (isOffline) {
-      setImgError('Connect to the internet to generate or edit images.');
+      setImgError(
+        isNetworkOffline
+          ? 'Connect to the internet to generate or edit images.'
+          : httpStatus != null
+            ? `Cannot reach the server (HTTP ${httpStatus}).`
+            : 'Cannot reach the server.'
+      );
       return;
     }
     setImgLoading(true);
@@ -824,7 +841,13 @@ export function StudioPage() {
     e.preventDefault();
     if (!musicPrompt.trim() || musicLoading) return;
     if (isOffline) {
-      setMusicError('Connect to the internet to compose music with Lyria.');
+      setMusicError(
+        isNetworkOffline
+          ? 'Connect to the internet to compose music with Lyria.'
+          : httpStatus != null
+            ? `Cannot reach the server (HTTP ${httpStatus}).`
+            : 'Cannot reach the server.'
+      );
       return;
     }
     setMusicLoading(true);
@@ -856,7 +879,13 @@ export function StudioPage() {
     e.preventDefault();
     if (!videoPrompt.trim() || videoLoading) return;
     if (isOffline) {
-      setVideoError('Connect to the internet to generate or animate video.');
+      setVideoError(
+        isNetworkOffline
+          ? 'Connect to the internet to generate or animate video.'
+          : httpStatus != null
+            ? `Cannot reach the server (HTTP ${httpStatus}).`
+            : 'Cannot reach the server.'
+      );
       return;
     }
     setVideoLoading(true);
@@ -892,7 +921,13 @@ export function StudioPage() {
     }
 
     if (isOffline) {
-      setTransError('Connect to the internet to transcribe audio with Gemini.');
+      setTransError(
+        isNetworkOffline
+          ? 'Connect to the internet to transcribe audio with Gemini.'
+          : httpStatus != null
+            ? `Cannot reach the server (HTTP ${httpStatus}).`
+            : 'Cannot reach the server.'
+      );
       return;
     }
 
@@ -962,7 +997,13 @@ export function StudioPage() {
     e.target.value = '';
     if (!file) return;
     if (isOffline) {
-      setTransError('Connect to the internet to transcribe uploaded audio files.');
+      setTransError(
+        isNetworkOffline
+          ? 'Connect to the internet to transcribe uploaded audio files.'
+          : httpStatus != null
+            ? `Cannot reach the server (HTTP ${httpStatus}).`
+            : 'Cannot reach the server.'
+      );
       return;
     }
     setTransLoading(true);
@@ -984,7 +1025,13 @@ export function StudioPage() {
   const startLiveSession = async () => {
     if (liveStatus === 'connected' || liveStatus === 'connecting') return;
     if (isOffline) {
-      setLiveError('Connect to the internet to start a Gemini Live voice session.');
+      setLiveError(
+        isNetworkOffline
+          ? 'Connect to the internet to start a Gemini Live voice session.'
+          : httpStatus != null
+            ? `Cannot reach the server (HTTP ${httpStatus}).`
+            : 'Cannot reach the server.'
+      );
       setLiveStatus('error');
       return;
     }
@@ -1255,7 +1302,18 @@ export function StudioPage() {
               {isOffline ? (
                 <>
                   <WifiOff className="w-3.5 h-3.5 shrink-0" />
-                  <span>Offline &middot; Browser Voice Output &amp; Drafts Ready</span>
+                  <span>
+                    {isNetworkOffline
+                      ? 'Offline · Browser Voice Output & Drafts Ready'
+                      : httpStatus != null
+                        ? `Cannot reach the server (HTTP ${httpStatus})`
+                        : 'Cannot reach the server'}
+                  </span>
+                </>
+              ) : serverKeyMissing ? (
+                <>
+                  <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                  <span>No model key is set on the server</span>
                 </>
               ) : activeCreativeModel ? (
                 <>
@@ -1298,12 +1356,18 @@ export function StudioPage() {
         </div>
       </header>
 
-      {/* Offline / Disconnected Provider Notice */}
+      {/* Offline / Server Unreachable / Disconnected Provider Notice */}
       {isOffline ? (
         <InlineBanner
-          tone="danger"
-          title="You are currently offline"
-          message="AI generation, transcription, and media labs require internet. Voice Output (Read Aloud) and local text editing remain usable."
+          tone={isNetworkOffline ? 'danger' : 'warning'}
+          title={isNetworkOffline ? 'Connect to the internet' : 'Cannot reach the server'}
+          message={
+            isNetworkOffline
+              ? 'AI generation, transcription, and media labs require internet. Voice Output (Read Aloud) and local text editing remain usable.'
+              : httpStatus != null
+                ? `HTTP ${httpStatus} — Click Retry Connection to check again.`
+                : 'Click Retry Connection to check again.'
+          }
           action={
             <button
               type="button"
@@ -1317,10 +1381,10 @@ export function StudioPage() {
           }
         />
       ) : (
-        !hasConnectedProvider && (
+        (!hasConnectedProvider || serverKeyMissing) && (
           <InlineBanner
             tone="warning"
-            title="Connect an AI Provider to Generate"
+            title="No model key is set on the server"
             message="Add a Google Gemini or OpenRouter API key in Settings to run Creative Studio and media labs. Free Browser Voice Input & Output still work right away."
             action={
               <button

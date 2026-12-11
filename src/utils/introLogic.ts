@@ -1,4 +1,4 @@
-export const ORIGINAL_LOGO_SRC = '/assets/aistudio/NEXTGEN-original-logo_2__3103891d.png';
+export const ORIGINAL_LOGO_SRC = '/nextgen-logo-rounded-272.png';
 
 export const SPLASH_SESSION_STORAGE_KEY = 'nextgen_splash_seen_session_v1';
 

@@ -7,6 +7,7 @@ import {
   getSessionProviderKey,
   setSessionProviderKey,
 } from '../middleware/sessionAndRateLimit.ts';
+import { CURATED_GEMINI_MODELS, FALLBACK_OPENROUTER_MODELS } from '../../src/config/models.ts';
 import { generateFallbackTopicTitle } from '../../src/utils/aiLogic.ts';
 import { sanitizeConversationTitle, validateProviderKeyFormat } from '../../src/utils/validation.ts';
 import type {
@@ -92,6 +93,39 @@ export function getProviderStatuses(sessionToken: string | null): AIProviderStat
         : 'Requires your OpenRouter API key (stored strictly in volatile session memory).',
     },
   ];
+}
+
+export interface PublicServerStatus {
+  ok: true;
+  geminiKeySet: boolean;
+  openrouterKeySet: boolean;
+  modelKeySet: boolean;
+  freeModels: string[];
+}
+
+export function getPublicServerStatus(sessionToken: string | null): PublicServerStatus {
+  const geminiKeySet =
+    Boolean(getServerEnvKey('gemini')) || Boolean(getSessionProviderKey(sessionToken, 'gemini'));
+  const openrouterKeySet =
+    Boolean(getServerEnvKey('openrouter')) ||
+    Boolean(getSessionProviderKey(sessionToken, 'openrouter'));
+
+  const freeModels = [
+    ...CURATED_GEMINI_MODELS.filter((m) => m.isFreeVerified === true && !m.requiresPaidTier).map(
+      (m) => m.id
+    ),
+    ...FALLBACK_OPENROUTER_MODELS.filter(
+      (m) => m.isFreeVerified === true && !m.requiresPaidTier
+    ).map((m) => m.id),
+  ];
+
+  return {
+    ok: true,
+    geminiKeySet,
+    openrouterKeySet,
+    modelKeySet: geminiKeySet || openrouterKeySet,
+    freeModels,
+  };
 }
 
 export async function validateAndStoreSessionKey(

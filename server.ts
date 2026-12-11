@@ -49,6 +49,7 @@ import {
   generateStudyDeckWithAI,
   generateTopicTitleWithAI,
   getProviderStatuses,
+  getPublicServerStatus,
   listAllModels,
   resolveEffectiveApiKey,
   runCanvasAssist,
@@ -86,8 +87,11 @@ function resolveMapsBrowserKey(): string {
 
 async function startServer() {
   const app = express();
-  const port = Number(process.env.PORT || 3000);
-  const isProd = process.env.NODE_ENV === 'production';
+  const port = Number(process.env.PORT) || 3000;
+  const isProd =
+    process.env.NODE_ENV === 'production' ||
+    process.env.npm_lifecycle_event === 'start' ||
+    process.argv.includes('--prod');
 
   app.disable('x-powered-by');
   app.set('trust proxy', 1);
@@ -98,15 +102,15 @@ async function startServer() {
   const computeLimiter = createRateLimiter(45, 60_000);
   const dailyModelQuotaLimiter = createDailyModelQuotaLimiter(120);
 
-  app.get('/api/health', readLimiter, (req: Request, res: Response) => {
+  app.get('/api/health', readLimiter, (_req: Request, res: Response) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ ok: true });
+  });
+
+  app.get('/api/status', readLimiter, (req: Request, res: Response) => {
+    res.setHeader('Cache-Control', 'no-store');
     const sessionToken = getSessionTokenFromRequest(req);
-    res.json({
-      ok: true,
-      service: 'nextgen-ai',
-      timestamp: new Date().toISOString(),
-      providers: getProviderStatuses(sessionToken),
-      mapsConfigured: Boolean(resolveMapsBrowserKey()),
-    });
+    res.json(getPublicServerStatus(sessionToken));
   });
 
   app.get('/api/studio/health', readLimiter, optionalFirebaseAuth, async (req: FirebaseAuthRequest, res: Response) => {

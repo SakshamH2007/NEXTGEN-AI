@@ -18,7 +18,25 @@ export interface ClassifiedConnectivityError {
 export interface HealthProbeResult {
   reachable: boolean;
   statusKind: 'online' | 'offline' | 'timeout' | 'network' | 'backend-html' | 'backend-error';
+  httpStatus?: number;
   reason?: string;
+}
+
+export interface ServerStatusSnapshot {
+  ok: boolean;
+  geminiKeySet: boolean;
+  openrouterKeySet: boolean;
+  modelKeySet: boolean;
+  freeModels: string[];
+}
+
+export const AUTO_RETRY_DELAYS_MS = [2000, 5000, 10000] as const;
+
+export function getNextAutoRetryDelayMs(attemptIndex: number): number | null {
+  if (attemptIndex < 0 || attemptIndex >= AUTO_RETRY_DELAYS_MS.length) {
+    return null;
+  }
+  return AUTO_RETRY_DELAYS_MS[attemptIndex];
 }
 
 export function classifyConnectivityError(
@@ -37,7 +55,7 @@ export function classifyConnectivityError(
     return {
       kind: 'offline',
       isConnectivityIssue: true,
-      message: 'Your device is offline. Connect to the internet to continue.',
+      message: 'Connect to the internet to continue.',
     };
   }
 
@@ -49,7 +67,7 @@ export function classifyConnectivityError(
     return {
       kind: 'timeout',
       isConnectivityIssue: true,
-      message: 'Connection timed out while contacting the NEXTGEN backend.',
+      message: 'Cannot reach the server (request timed out).',
     };
   }
 
@@ -72,7 +90,7 @@ export function classifyConnectivityError(
     return {
       kind: 'network',
       isConnectivityIssue: true,
-      message: 'Unable to reach the NEXTGEN backend server. Check your internet connection and retry.',
+      message: 'Cannot reach the server. Check that the server is running and retry.',
     };
   }
 
@@ -106,7 +124,7 @@ export async function probeBackendHealth(
     return {
       reachable: false,
       statusKind: 'offline',
-      reason: 'Browser reports no active internet connection.',
+      reason: 'Connect to the internet.',
     };
   }
 
@@ -134,7 +152,8 @@ export async function probeBackendHealth(
       return {
         reachable: false,
         statusKind: 'backend-html',
-        reason: 'Backend health check returned HTML instead of JSON.',
+        httpStatus: res.status,
+        reason: `HTTP ${res.status}`,
       };
     }
 
@@ -142,7 +161,8 @@ export async function probeBackendHealth(
       return {
         reachable: false,
         statusKind: 'backend-error',
-        reason: `Backend health check returned HTTP ${res.status}.`,
+        httpStatus: res.status,
+        reason: `HTTP ${res.status}`,
       };
     }
 
@@ -151,13 +171,15 @@ export async function probeBackendHealth(
       return {
         reachable: false,
         statusKind: 'backend-error',
-        reason: 'Backend health endpoint reported an unhealthy state.',
+        httpStatus: res.status,
+        reason: `HTTP ${res.status}`,
       };
     }
 
     return {
       reachable: true,
       statusKind: 'online',
+      httpStatus: res.status,
     };
   } catch (err) {
     const classified = classifyConnectivityError(err, navigatorOnline);
@@ -171,6 +193,48 @@ export async function probeBackendHealth(
             : 'network',
       reason: classified.message,
     };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+export async function probeServerStatus(
+  fetchImpl: typeof fetch = fetch,
+  timeoutMs = 4500,
+  extraHeaders?: Record<string, string>
+): Promise<ServerStatusSnapshot | null> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+
+  try {
+    const res = await fetchImpl('/api/status', {
+      method: 'GET',
+      cache: 'no-store',
+      headers: {
+        Accept: 'application/json',
+        ...(extraHeaders ?? {}),
+      },
+      signal: controller.signal,
+    });
+    if (!res.ok) return null;
+
+    const raw = (await res.text()).trim();
+    if (!raw || raw.startsWith('<')) return null;
+
+    const parsed = JSON.parse(raw) as Partial<ServerStatusSnapshot>;
+    if (typeof parsed.modelKeySet !== 'boolean') return null;
+
+    return {
+      ok: parsed.ok === true,
+      geminiKeySet: Boolean(parsed.geminiKeySet),
+      openrouterKeySet: Boolean(parsed.openrouterKeySet),
+      modelKeySet: parsed.modelKeySet,
+      freeModels: Array.isArray(parsed.freeModels)
+        ? parsed.freeModels.filter((m): m is string => typeof m === 'string')
+        : [],
+    };
+  } catch {
+    return null;
   } finally {
     clearTimeout(timer);
   }
@@ -284,9 +348,11 @@ export interface ConnectionSummary {
 export function deriveConnectionSummary(input: {
   browserOnline: boolean;
   backendReachable: boolean;
-  connectivityStatus: 'online' | 'offline' | 'backend-unreachable';
+  connectivityStatus: 'checking' | 'online' | 'offline' | 'backend-unreachable';
   isChecking: boolean;
   hasCheckedOnce: boolean;
+  httpStatus?: number | null;
+  serverKeyMissing?: boolean;
   studioOverall?: 'ready' | 'degraded' | 'offline' | null;
   studioHealthLoading?: boolean;
   lastErrorReason?: string | null;
@@ -296,19 +362,19 @@ export function deriveConnectionSummary(input: {
       tone: 'offline',
       compactLabel: 'Offline',
       desktopLabel: 'Offline',
-      headline: 'No internet connection',
-      detail: input.lastErrorReason || 'Your device is offline. Reconnect to use AI chat and online tools.',
+      headline: 'Connect to the internet',
+      detail: input.lastErrorReason || 'Your device is offline. Connect to the internet to use AI chat.',
       studioLabel: 'Offline',
     };
   }
 
-  if (!input.hasCheckedOnce && input.isChecking) {
+  if (!input.hasCheckedOnce || input.connectivityStatus === 'checking') {
     return {
       tone: 'checking',
       compactLabel: 'Checking',
       desktopLabel: 'Checking...',
       headline: 'Checking connection',
-      detail: 'Verifying server and AI service availability.',
+      detail: 'Verifying NEXTGEN server availability.',
       studioLabel: 'Checking',
     };
   }
@@ -318,11 +384,23 @@ export function deriveConnectionSummary(input: {
       tone: 'warning',
       compactLabel: 'Issue',
       desktopLabel: 'Server issue',
-      headline: 'Server unreachable',
+      headline: 'Cannot reach the server',
       detail:
-        input.lastErrorReason ||
-        'Internet appears active, but the NEXTGEN backend did not respond cleanly.',
+        input.httpStatus != null
+          ? `HTTP ${input.httpStatus}`
+          : input.lastErrorReason || 'Unable to reach the NEXTGEN server.',
       studioLabel: 'Unavailable',
+    };
+  }
+
+  if (input.serverKeyMissing || input.studioOverall === 'offline') {
+    return {
+      tone: 'warning',
+      compactLabel: 'No key',
+      desktopLabel: 'No model key',
+      headline: 'No model key is set on the server',
+      detail: 'Server is reachable, but no model API key is configured on the server or in this session.',
+      studioLabel: 'Key needed',
     };
   }
 
@@ -334,17 +412,6 @@ export function deriveConnectionSummary(input: {
       headline: 'Connected',
       detail: 'Server reachable. Checking AI Studio capabilities...',
       studioLabel: 'Checking',
-    };
-  }
-
-  if (input.studioOverall === 'offline') {
-    return {
-      tone: 'warning',
-      compactLabel: 'Online',
-      desktopLabel: 'Connected · Setup',
-      headline: 'Server connected (API key needed)',
-      detail: 'Server is online, but Gemini or OpenRouter needs a configured session key.',
-      studioLabel: 'Key needed',
     };
   }
 

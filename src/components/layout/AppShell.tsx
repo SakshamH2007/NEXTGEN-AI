@@ -154,6 +154,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     browserOnline,
     backendReachable,
     status: connectivityStatus,
+    httpStatus,
+    serverKeyMissing,
     isOffline,
     isChecking: checkingConnection,
     hasCheckedOnce,
@@ -1068,6 +1070,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     connectivityStatus,
     isChecking: checkingConnection,
     hasCheckedOnce,
+    httpStatus,
+    serverKeyMissing,
     studioOverall: studioHealth?.overall ?? null,
     studioHealthLoading,
     lastErrorReason,
@@ -1203,18 +1207,20 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                       </p>
                       <p
                         className={`mt-0.5 font-semibold ${
-                          !hasCheckedOnce && checkingConnection
+                          !hasCheckedOnce || connectivityStatus === 'checking'
                             ? 'text-[var(--ng-cyan)]'
                             : backendReachable
                               ? 'text-[var(--ng-success)]'
                               : 'text-[var(--ng-warning)]'
                         }`}
                       >
-                        {!hasCheckedOnce && checkingConnection
+                        {!hasCheckedOnce || connectivityStatus === 'checking'
                           ? 'Checking...'
                           : backendReachable
                             ? 'Connected'
-                            : 'Unreachable'}
+                            : httpStatus != null
+                              ? `Unreachable (HTTP ${httpStatus})`
+                              : 'Unreachable'}
                       </p>
                     </div>
                   </div>
@@ -1234,14 +1240,24 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                           <p className="font-semibold text-[var(--ng-text)] truncate">{p.name}</p>
                           <p
                             className={`text-[11px] font-medium ${
-                              isOffline
-                                ? 'text-[var(--ng-danger)]'
-                                : p.available
-                                  ? 'text-[var(--ng-success)]'
-                                  : 'text-[var(--ng-text-soft)]'
+                              !hasCheckedOnce || connectivityStatus === 'checking'
+                                ? 'text-[var(--ng-cyan)]'
+                                : isOffline
+                                  ? 'text-[var(--ng-danger)]'
+                                  : p.available
+                                    ? 'text-[var(--ng-success)]'
+                                    : 'text-[var(--ng-text-soft)]'
                             }`}
                           >
-                            {isOffline ? 'Offline' : p.available ? 'Ready' : 'Key optional'}
+                            {!hasCheckedOnce || connectivityStatus === 'checking'
+                              ? 'Checking...'
+                              : isOffline
+                                ? browserOnline
+                                  ? 'Server unreachable'
+                                  : 'Offline'
+                                : p.available
+                                  ? 'Ready'
+                                  : 'Key optional'}
                           </p>
                         </div>
                       ))}
@@ -1285,7 +1301,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                       )) || (
                         <p className="text-xs text-[var(--ng-text-soft)] text-center py-2">
                           {isOffline
-                            ? 'Reconnect to check Studio capabilities.'
+                            ? browserOnline
+                              ? 'Cannot reach the server.'
+                              : 'Connect to the internet to check Studio capabilities.'
                             : 'Checking Studio capabilities...'}
                         </p>
                       )}

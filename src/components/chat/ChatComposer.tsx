@@ -126,7 +126,16 @@ export const ChatComposer = memo(function ChatComposer() {
     addToast,
   } = useWorkspace();
   const { isGuest, openSignInModal } = useAuth();
-  const { isOffline, isChecking: checkingConnection, retryConnection } = useConnectivity();
+  const {
+    isOffline,
+    isNetworkOffline,
+    isServerUnreachable,
+    httpStatus,
+    serverKeyMissing,
+    lastErrorReason,
+    isChecking: checkingConnection,
+    retryConnection,
+  } = useConnectivity();
 
   const [uploadingFile, setUploadingFile] = useState(false);
   const [recordingMic, setRecordingMic] = useState(false);
@@ -417,7 +426,14 @@ export const ChatComposer = memo(function ChatComposer() {
     if (isStreaming || uploadingFile || transcribingMic) return false;
     if (!promptText.trim() && attachments.length === 0) return false;
     if (isOffline) {
-      addToast('info', 'Connect to the internet to send messages.');
+      addToast(
+        'info',
+        isNetworkOffline
+          ? 'Connect to the internet to send messages.'
+          : httpStatus != null
+            ? `Cannot reach the server (HTTP ${httpStatus}).`
+            : 'Cannot reach the server.'
+      );
       return false;
     }
 
@@ -468,7 +484,14 @@ export const ChatComposer = memo(function ChatComposer() {
     if (isStreaming || uploadingFile || transcribingMic) return;
     if (!input.trim() && pendingAttachments.length === 0) return;
     if (isOffline) {
-      addToast('info', 'Connect to the internet to send messages.');
+      addToast(
+        'info',
+        isNetworkOffline
+          ? 'Connect to the internet to send messages.'
+          : httpStatus != null
+            ? `Cannot reach the server (HTTP ${httpStatus}).`
+            : 'Cannot reach the server.'
+      );
       return;
     }
 
@@ -545,12 +568,36 @@ export const ChatComposer = memo(function ChatComposer() {
           </div>
         )}
 
-        {/* Offline or Preserved Retry Draft Banner */}
+        {/* Offline, Server Unreachable, Missing Key, or Preserved Retry Draft Banner */}
         {isOffline ? (
-          <div className="rounded-xl border border-[var(--ng-danger)]/40 bg-[var(--ng-danger-soft)] px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--ng-text)]">
-            <div className="flex items-center gap-2">
-              <WifiOff className="w-3.5 h-3.5 text-[var(--ng-danger)] shrink-0" />
-              <span>Connect to the internet to send messages.</span>
+          <div
+            data-testid="composer-connectivity-banner"
+            className={`rounded-xl border px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--ng-text)] ${
+              isServerUnreachable && !isNetworkOffline
+                ? 'border-[var(--ng-warning)]/45 bg-[var(--ng-warning-soft)]'
+                : 'border-[var(--ng-danger)]/40 bg-[var(--ng-danger-soft)]'
+            }`}
+          >
+            <div className="flex items-center gap-2 min-w-0">
+              <WifiOff
+                className={`w-3.5 h-3.5 shrink-0 ${
+                  isServerUnreachable && !isNetworkOffline
+                    ? 'text-[var(--ng-warning)]'
+                    : 'text-[var(--ng-danger)]'
+                }`}
+              />
+              <div className="min-w-0">
+                <span>
+                  {isNetworkOffline
+                    ? 'Connect to the internet to send messages.'
+                    : 'Cannot reach the server'}
+                </span>
+                {isServerUnreachable && !isNetworkOffline && (
+                  <span className="ml-1.5 text-[11px] text-[var(--ng-text-muted)]">
+                    {httpStatus != null ? `HTTP ${httpStatus}` : lastErrorReason || ''}
+                  </span>
+                )}
+              </div>
             </div>
             <button
               type="button"
@@ -560,6 +607,20 @@ export const ChatComposer = memo(function ChatComposer() {
             >
               <RefreshCw className={`w-3 h-3 ${checkingConnection ? 'animate-spin' : ''}`} />
               <span>{checkingConnection ? 'Checking...' : 'Retry Connection'}</span>
+            </button>
+          </div>
+        ) : serverKeyMissing ? (
+          <div
+            data-testid="composer-missing-key-banner"
+            className="rounded-xl border border-[var(--ng-warning)]/45 bg-[var(--ng-warning-soft)] px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--ng-text)]"
+          >
+            <span>No model key is set on the server</span>
+            <button
+              type="button"
+              onClick={() => openSettingsTab('providers')}
+              className="min-h-[36px] inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[var(--ng-bg-elevated)] border border-[var(--ng-border-strong)] text-xs font-semibold text-[var(--ng-text)] cursor-pointer"
+            >
+              <span>Settings</span>
             </button>
           </div>
         ) : (
@@ -1255,7 +1316,13 @@ export const ChatComposer = memo(function ChatComposer() {
                 onClick={() => void handleSubmit()}
                 disabled={!canSend}
                 aria-label="Send message"
-                title={isOffline ? 'Connect to the internet to send messages.' : 'Send message'}
+                title={
+                  isOffline
+                    ? isNetworkOffline
+                      ? 'Connect to the internet to send messages.'
+                      : 'Cannot reach the server'
+                    : 'Send message'
+                }
                 data-testid="composer-send-btn"
                 className={`w-11 h-11 shrink-0 flex items-center justify-center rounded-full transition-all duration-150 ng-press ${
                   canSend
