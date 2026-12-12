@@ -1,13 +1,6 @@
-import { createRequire } from 'node:module';
 import crypto from 'node:crypto';
 import { validateAttachmentMeta } from '../../src/utils/validation.ts';
 import { MAX_DOCUMENT_TEXT_CHARS, type AttachmentKind } from '../../src/shared/chatTypes.ts';
-
-const require = createRequire(import.meta.url);
-// Import internal pdf-parse module directly to bypass index.js debug self-test behavior
-const pdfParse = require('pdf-parse/lib/pdf-parse.js') as (
-  buffer: Buffer
-) => Promise<{ text: string; numpages?: number }>;
 
 const MAX_EXTRACTED_CHARS = MAX_DOCUMENT_TEXT_CHARS;
 

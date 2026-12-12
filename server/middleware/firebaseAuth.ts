@@ -50,20 +50,28 @@ export class FirebaseTokenError extends Error {
 let cachedProjectId: string | null = null;
 
 export function getFirebaseProjectId(): string {
-  const envId = process.env.FIREBASE_PROJECT_ID?.trim();
+  const envId =
+    process.env.FIREBASE_PROJECT_ID?.trim() ||
+    process.env.VITE_FIREBASE_PROJECT_ID?.trim();
   if (envId) return envId;
   if (cachedProjectId) return cachedProjectId;
 
-  const configPath = path.resolve(__dirname, '../../firebase-applet-config.json');
-  try {
-    const raw = fs.readFileSync(configPath, 'utf8');
-    const parsed = JSON.parse(raw) as { projectId?: unknown };
-    if (typeof parsed.projectId === 'string' && parsed.projectId.trim()) {
-      cachedProjectId = parsed.projectId.trim();
-      return cachedProjectId;
+  const candidatePaths = [
+    path.resolve(__dirname, '../../firebase-applet-config.json'),
+    path.resolve(process.cwd(), 'firebase-applet-config.json'),
+  ];
+
+  for (const configPath of candidatePaths) {
+    try {
+      const raw = fs.readFileSync(configPath, 'utf8');
+      const parsed = JSON.parse(raw) as { projectId?: unknown };
+      if (typeof parsed.projectId === 'string' && parsed.projectId.trim()) {
+        cachedProjectId = parsed.projectId.trim();
+        return cachedProjectId;
+      }
+    } catch {
+      // Try next candidate path
     }
-  } catch {
-    // Fall through if config file cannot be read
   }
   return '';
 }

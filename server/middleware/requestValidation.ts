@@ -8,7 +8,7 @@ export const MAX_MESSAGE_CHARS = 12_000;
 export const MAX_SYSTEM_PROMPT_CHARS = 4_000;
 export const MAX_CANVAS_CHARS = 24_000;
 export const MAX_STUDY_SOURCE_CHARS = 18_000;
-export const MODEL_TIMEOUT_MS = 60_000;
+export const MODEL_TIMEOUT_MS = 55_000;
 export const MAX_WS_FRAME_BYTES = 64 * 1024;
 export const ALLOWED_LIVE_VOICES = [
   'Zephyr',
@@ -268,7 +268,7 @@ export function mapSafeServerError(
     return {
       status: 504,
       code: 'GATEWAY_TIMEOUT',
-      message: 'The AI request timed out after 60 seconds. Please try again.',
+      message: 'The AI request timed out after 55 seconds. Please try again.',
     };
   }
   const safeMsg = extractSafeErrorMessage(err);
